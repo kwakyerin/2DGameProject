@@ -216,7 +216,7 @@ def handle_events():
                     fire_effect.start(character.x, character.y)
                 elif isinstance(character, Blue):
                     bubble_effect.start(character.x, character.y)
-                else:
+                elif not treat_effect.is_active:
                     treat_effect.start(character.x, character.y)
                     ui.heal()
 
