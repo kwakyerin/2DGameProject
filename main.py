@@ -15,9 +15,11 @@ from monster_01 import monster_01
 from monster_02 import monster_02
 from UI import UI
 from item import Item
+from collision import CHARACTER_HALF_HEIGHT, CHARACTER_HALF_WIDTH
 
 SCREEN_WIDTH = 1100
 SCREEN_EDGE = 25
+RESPAWN_EDGE_PADDING = 10
 TRANSFORM_COOLDOWN = 11.0
 STAGES = (stage_01, stage_01_1, stage_02, stage_02_1, stage_03, eventmap, bossmap)
 ITEM_CHARACTER_CLASSES = {
@@ -93,6 +95,52 @@ def collect_items():
             transform_character(ITEM_CHARACTER_CLASSES[item.color])
             items[stage_index].remove(item)
 
+def get_respawn_position():
+    platforms = getattr(stage1, 'platforms', None)
+    if platforms:
+        is_platform_active = getattr(stage1, '_is_platform_active', None)
+        if callable(is_platform_active):
+            platforms = [
+                platform
+                for platform in platforms
+                if is_platform_active(platform)
+            ]
+        if platforms:
+            platform = min(platforms, key=lambda value: value['x'])
+            x = platform['x'] + platform.get('collision_offset_x', 0)
+            x = max(
+                SCREEN_EDGE + RESPAWN_EDGE_PADDING,
+                min(
+                    SCREEN_WIDTH - SCREEN_EDGE - RESPAWN_EDGE_PADDING,
+                    x,
+                ),
+            )
+            platform_top = (
+                platform['y'] + platform['height'] / 2
+                + platform.get('collision_offset_y', 0)
+            )
+            return x, platform_top + CHARACTER_HALF_HEIGHT
+
+    if hasattr(stage1, 'left') and hasattr(stage1, 'top'):
+        x = max(SCREEN_EDGE, stage1.left + CHARACTER_HALF_WIDTH)
+        return x, stage1.top + CHARACTER_HALF_HEIGHT
+
+    raise RuntimeError('Current stage has no respawn platform')
+
+def respawn_after_fall():
+    x, y = get_respawn_position()
+    character.hurt()
+    ui.lose_heart()
+    ui.was_hurt = character.is_hurt
+    character.x = x
+    character.y = y
+    character.speed = 0
+    character.vy = 0
+    character.on_ground = True
+    character.is_attack = False
+    character.frame = 0
+    character.animation_time = 0
+
 #게임 상태 업데이트
 def update_world():
     global stage1,stage_index,attack_hit
@@ -129,7 +177,10 @@ def update_world():
             previous_x = character.x
 
     stage1.resolve_character_collision(character, previous_x, previous_y)
-    collect_items()
+    if character.y + CHARACTER_HALF_HEIGHT < 0:
+        respawn_after_fall()
+    else:
+        collect_items()
 
     if stage_index == 0:
         stage1.update_leaves()

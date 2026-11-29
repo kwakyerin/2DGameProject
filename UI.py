@@ -38,8 +38,11 @@ class UI:
 
     def update(self, is_hurt):
         if is_hurt and not self.was_hurt:
-            self.lost_hearts = min(self.HEART_COUNT, self.lost_hearts + 1)
+            self.lose_heart()
         self.was_hurt = is_hurt
+
+    def lose_heart(self):
+        self.lost_hearts = min(self.HEART_COUNT, self.lost_hearts + 1)
 
     def heal(self):
         self.lost_hearts = max(0, self.lost_hearts - 1)
