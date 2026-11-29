@@ -53,6 +53,19 @@ def reset_world():
     ui=UI()
     pass
 
+def is_raining():
+    return stage_index in (2, 3) and (
+        stage1.white_flash_active
+        or stage1.rain_opacity > 0
+        or stage1.rain_density > 0
+    )
+
+def stop_active_skills():
+    treat_effect.is_active = False
+    fire_effect.is_active = False
+    bubble_effect.is_active = False
+    fire_attack_effect.projectiles.clear()
+
 #게임 상태 업데이트
 def update_world():
     global stage1,stage_index,attack_hit
@@ -98,6 +111,9 @@ def update_world():
         stage1.update_rain()
     elif stage_index == 4:
         stage1.update_asteroids(character, bubble_effect.is_active)
+
+    if is_raining():
+        stop_active_skills()
 
     hurt = getattr(character, 'hurt', None)
     if stage_index in (0, 1):
@@ -242,13 +258,14 @@ def handle_events():
                         transform_character(Yellow)
                     transform_cooldown_until = now + TRANSFORM_COOLDOWN
             elif event.key==SDLK_k:
-                if isinstance(character, Yellow):
-                    fire_effect.start(character.x, character.y)
-                elif isinstance(character, Blue):
-                    bubble_effect.start(character.x, character.y)
-                elif not treat_effect.is_active:
-                    treat_effect.start(character.x, character.y)
-                    ui.heal()
+                if not is_raining():
+                    if isinstance(character, Yellow):
+                        fire_effect.start(character.x, character.y)
+                    elif isinstance(character, Blue):
+                        bubble_effect.start(character.x, character.y)
+                    elif not treat_effect.is_active:
+                        treat_effect.start(character.x, character.y)
+                        ui.heal()
 
         elif event.type==SDL_KEYUP:
             if event.key==SDLK_a and character.dir==-1:
