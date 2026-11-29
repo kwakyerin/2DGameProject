@@ -119,6 +119,20 @@ def update_world():
     treat_effect.update(character.x, character.y)
     fire_effect.update(character.x, character.y)
     fire_attack_effect.update()
+    if stage_index == 0:
+        for projectile in fire_attack_effect.projectiles[:]:
+            frame = FireAttackEffect.FRAME_RECTS[projectile['frame']]
+            projectile_width = frame[2] * FireAttackEffect.DRAW_SCALE
+            projectile_height = frame[3] * FireAttackEffect.DRAW_SCALE
+            for monster in monsters:
+                if monster.hit_by_fire_attack(
+                    projectile['x'],
+                    projectile['y'],
+                    projectile_width,
+                    projectile_height,
+                ):
+                    fire_attack_effect.projectiles.remove(projectile)
+                    break
     bubble_effect.update(character.x, character.y)
     pass
 

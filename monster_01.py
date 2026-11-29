@@ -98,10 +98,27 @@ class monster_01:
             return False
 
         self.health -= 1
+        self._update_hit_state()
+        return True
+
+    def hit_by_fire_attack(self, x, y, projectile_width, projectile_height):
+        if self.state in ('death', 'dead'):
+            return False
+
+        if (
+            abs(self.x - x) > (65 + projectile_width) / 2
+            or abs(self.y - y) > (120 + projectile_height) / 2
+        ):
+            return False
+
+        self.health = 0
+        self._update_hit_state()
+        return True
+
+    def _update_hit_state(self):
         self.state = 'death' if self.health == 0 else 'hurt'
         self.frame = 0
         self.animation_time = 0
-        return True
 
     def check_character_contact(self, character):
         if self.state in ('death', 'dead'):
