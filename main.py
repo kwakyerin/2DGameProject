@@ -20,7 +20,12 @@ SCREEN_WIDTH = 1100
 SCREEN_EDGE = 25
 TRANSFORM_COOLDOWN = 11.0
 STAGES = (stage_01, stage_01_1, stage_02, stage_02_1, stage_03, eventmap, bossmap)
-START_STAGE = stage_02_1
+ITEM_CHARACTER_CLASSES = {
+    'pink': Pink,
+    'blue': Blue,
+    'yellow': Yellow,
+}
+START_STAGE = stage_01_1
 
 #월드 구성하는 객체들 초기화
 def reset_world():
@@ -79,6 +84,15 @@ def is_skill_active():
         or bool(fire_attack_effect.projectiles)
     )
 
+def collect_items():
+    if is_skill_active():
+        return
+
+    for item in items.get(stage_index, [])[:]:
+        if item.check_collision(character):
+            transform_character(ITEM_CHARACTER_CLASSES[item.color])
+            items[stage_index].remove(item)
+
 #게임 상태 업데이트
 def update_world():
     global stage1,stage_index,attack_hit
@@ -115,6 +129,7 @@ def update_world():
             previous_x = character.x
 
     stage1.resolve_character_collision(character, previous_x, previous_y)
+    collect_items()
 
     if stage_index == 0:
         stage1.update_leaves()
