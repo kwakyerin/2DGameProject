@@ -12,6 +12,8 @@ class UI:
     PINK_SLOT_X_RATIO = 0.32
     PINK_SLOT_Y_RATIO = 0.50
     PINK_IMAGE_SIZE = 90
+    COOLDOWN_START_OPACITY = 0.15
+    COOLDOWN_END_OPACITY = 0.65
     BLUE_SLOT_X_RATIO = 0.50
     BLUE_IMAGE_WIDTH = 78
     BLUE_IMAGE_HEIGHT = 80
@@ -47,7 +49,23 @@ class UI:
     def heal(self):
         self.lost_hearts = max(0, self.lost_hearts - 1)
 
-    def draw(self):
+    def _draw_profile(self, image, x, y, width, height, progress):
+        progress = max(0, min(1, progress))
+        opacity = (
+            1
+            if progress >= 1
+            else self.COOLDOWN_START_OPACITY
+            + (
+                self.COOLDOWN_END_OPACITY
+                - self.COOLDOWN_START_OPACITY
+            ) * progress
+        )
+        image.opacify(opacity)
+        image.draw(x, y, width, height)
+        image.opacify(1)
+
+    def draw(self, cooldown_progress=None):
+        cooldown_progress = cooldown_progress or {}
         panel_x = self.PANEL_LEFT_MARGIN + self.PANEL_WIDTH / 2
         panel_y = (
             self.SCREEN_HEIGHT
@@ -68,31 +86,37 @@ class UI:
         pink_y = (
             panel_top - self.PANEL_HEIGHT * self.PINK_SLOT_Y_RATIO
         )
-        self.pink_image.draw(
+        self._draw_profile(
+            self.pink_image,
             pink_x,
             pink_y,
             self.PINK_IMAGE_SIZE,
             self.PINK_IMAGE_SIZE,
+            cooldown_progress.get('pink', 1),
         )
         blue_x = (
             panel_left
             + self.PANEL_WIDTH * self.BLUE_SLOT_X_RATIO
             + self.BLUE_X_OFFSET
         )
-        self.blue_image.draw(
+        self._draw_profile(
+            self.blue_image,
             blue_x,
             pink_y + self.BLUE_Y_OFFSET,
             self.BLUE_IMAGE_WIDTH,
             self.BLUE_IMAGE_HEIGHT,
+            cooldown_progress.get('blue', 1),
         )
         yellow_x = (
             panel_left + self.PANEL_WIDTH * self.YELLOW_SLOT_X_RATIO
         )
-        self.yellow_image.draw(
+        self._draw_profile(
+            self.yellow_image,
             yellow_x,
             pink_y + self.YELLOW_Y_OFFSET,
             self.YELLOW_IMAGE_WIDTH,
             self.YELLOW_IMAGE_HEIGHT,
+            cooldown_progress.get('yellow', 1),
         )
 
         y = self.SCREEN_HEIGHT - self.TOP_MARGIN - self.HEART_SIZE / 2

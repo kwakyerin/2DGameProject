@@ -86,6 +86,11 @@ def is_skill_active():
         or bool(fire_attack_effect.projectiles)
     )
 
+def get_skill_cooldown_progress(effect):
+    if not effect.is_active:
+        return 1
+    return min(effect.elapsed_time / effect.DURATION, 1)
+
 def collect_items():
     if is_skill_active():
         return
@@ -250,7 +255,11 @@ def render_world():
     bubble_effect.draw()
     if stage_index in (2, 3):
         stage1.draw_white_flash()
-    ui.draw()
+    ui.draw({
+        'pink': get_skill_cooldown_progress(treat_effect),
+        'blue': get_skill_cooldown_progress(bubble_effect),
+        'yellow': get_skill_cooldown_progress(fire_effect),
+    })
     update_canvas()
 
 
