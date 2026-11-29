@@ -246,3 +246,46 @@ class BubbleEffect:
             return
 
         self.image.draw(self.x, self.y, self.DRAW_SIZE, self.DRAW_SIZE)
+
+
+class WarningEffect:
+    BLINK_INTERVAL = 0.3
+    BLINK_COUNT = 3
+    DURATION = BLINK_INTERVAL * BLINK_COUNT * 2
+    DRAW_WIDTH = 500
+    DRAW_HEIGHT = DRAW_WIDTH * 2 / 3
+
+    def __init__(self):
+        self.image = load_image('Effect/Warning.png')
+        self.start_time = 0
+        self.elapsed_time = 0
+        self.is_active = False
+
+    def start(self, start_time):
+        self.start_time = start_time
+        self.elapsed_time = 0
+        self.is_active = True
+
+    def update(self, now):
+        if not self.is_active:
+            return
+
+        self.elapsed_time = now - self.start_time
+        if self.elapsed_time >= self.DURATION:
+            self.is_active = False
+
+    def stop(self):
+        self.is_active = False
+
+    def draw(self):
+        if not self.is_active:
+            return
+
+        blink_phase = int(self.elapsed_time / self.BLINK_INTERVAL)
+        if blink_phase % 2 == 0:
+            self.image.draw(
+                550,
+                325,
+                self.DRAW_WIDTH,
+                self.DRAW_HEIGHT,
+            )

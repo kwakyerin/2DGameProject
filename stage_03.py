@@ -1,5 +1,6 @@
 import random
 from pico2d import get_time, load_image
+from effect import WarningEffect
 from collision import (
     CHARACTER_HALF_HEIGHT,
     CHARACTER_HALF_WIDTH,
@@ -33,6 +34,7 @@ class stage_03:
     def __init__(self):
         self.background=load_image('background/Stage_03.png')
         self.asteroid_image=load_image('Effect/asteroid.png')
+        self.warning_effect=WarningEffect()
         self.asteroids=[]
         self.explosions=[]
         self.next_asteroid_at=get_time() + self.ASTEROID_INTERVAL
@@ -175,10 +177,22 @@ class stage_03:
                 draw_height,
             )
 
+        self.warning_effect.draw()
+
     def update_asteroids(self, character, is_invincible=False):
         now = get_time()
         elapsed = now - self.last_asteroid_update_at
         self.last_asteroid_update_at = now
+
+        warning_start_at = (
+            self.next_asteroid_at - self.warning_effect.DURATION
+        )
+        if warning_start_at <= now < self.next_asteroid_at:
+            if not self.warning_effect.is_active:
+                self.warning_effect.start(warning_start_at)
+            self.warning_effect.update(now)
+        else:
+            self.warning_effect.stop()
 
         if now >= self.next_asteroid_at:
             for _ in range(self.ASTEROIDS_PER_SPAWN):
