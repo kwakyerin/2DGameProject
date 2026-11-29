@@ -29,23 +29,7 @@ class stage_02:
 
     def __init__(self):
         self.background=load_image('background/Stage_02.png')
-        self.rain_background=load_image('background/Stage_02_Rain.png')
-        self.white_background=load_image('background/White.png')
-        self.rain_image=load_image('Effect/Rain.png')
-        self.lightning_image=load_image('Effect/lightning.png')
-        self.rain_opacity=0
-        self.rain_density=0
-        self.next_rain_toggle_at=get_time() + self.CLEAR_DURATION
-        self.white_flash_active=False
-        self.white_flash_visible=False
-        self.white_flash_count=0
-        self.next_white_flash_at=0
-        self.lightning_frame=0
-        self.next_lightning_frame_at=0
-        self.lightning_bolts=[]
-        self.last_rain_update_at=get_time()
-        self.rain_spawn_accumulator=0
-        self.rain_drops=[]
+        self._initialize_weather()
         self.grass=load_image('Map_02/DGrass/Tile_01.png')
         self.Tile_01=load_image('Map_02/Blue_Cloud/BCloud_03.png')
         self.Tile_02=load_image('Map_02/Blue_Cloud/BCloud_04.png')
@@ -120,6 +104,25 @@ class stage_02:
                 'collision_offset_x': 0, 'collision_offset_y': 0,
             },
         ]
+
+    def _initialize_weather(self):
+        self.rain_background=load_image('background/Stage_02_Rain.png')
+        self.white_background=load_image('background/White.png')
+        self.rain_image=load_image('Effect/Rain.png')
+        self.lightning_image=load_image('Effect/lightning.png')
+        self.rain_opacity=0
+        self.rain_density=0
+        self.next_rain_toggle_at=get_time() + self.CLEAR_DURATION
+        self.white_flash_active=False
+        self.white_flash_visible=False
+        self.white_flash_count=0
+        self.next_white_flash_at=0
+        self.lightning_frame=0
+        self.next_lightning_frame_at=0
+        self.lightning_bolts=[]
+        self.last_rain_update_at=get_time()
+        self.rain_spawn_accumulator=0
+        self.rain_drops=[]
 
     def _get_platform_collision_box(self, platform):
         x = platform['x'] + platform['collision_offset_x']

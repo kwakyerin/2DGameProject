@@ -79,7 +79,7 @@ def update_world():
         stage1.update_leaves()
     elif stage_index == 1:
         stage1.update_leaves()
-    elif stage_index == 2:
+    elif stage_index in (2, 3):
         stage1.update_rain()
     elif stage_index == 4:
         stage1.update_asteroids(character)
@@ -115,7 +115,7 @@ def render_world():
     character.draw()
     fire_attack_effect.draw()
     bubble_effect.draw()
-    if stage_index == 2:
+    if stage_index in (2, 3):
         stage1.draw_white_flash()
     ui.draw()
     update_canvas()
