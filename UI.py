@@ -41,6 +41,9 @@ class UI:
             self.lost_hearts = min(self.HEART_COUNT, self.lost_hearts + 1)
         self.was_hurt = is_hurt
 
+    def heal(self):
+        self.lost_hearts = max(0, self.lost_hearts - 1)
+
     def draw(self):
         panel_x = self.PANEL_LEFT_MARGIN + self.PANEL_WIDTH / 2
         panel_y = (

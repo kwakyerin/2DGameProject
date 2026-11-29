@@ -218,6 +218,7 @@ def handle_events():
                     bubble_effect.start(character.x, character.y)
                 else:
                     treat_effect.start(character.x, character.y)
+                    ui.heal()
 
         elif event.type==SDL_KEYUP:
             if event.key==SDLK_a and character.dir==-1:
