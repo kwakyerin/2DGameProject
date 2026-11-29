@@ -100,9 +100,15 @@ def update_world():
     if stage_index == 0:
         touching_monster = False
         for monster in monsters:
-            if monster.check_character_contact(character):
+            if bubble_effect.is_active:
+                monster.character_touching = False
+            elif monster.check_character_contact(character):
                 touching_monster = True
-        if touching_monster and callable(hurt):
+        if (
+            touching_monster
+            and callable(hurt)
+            and not bubble_effect.is_active
+        ):
             hurt()
     ui.update(character.is_hurt)
 
