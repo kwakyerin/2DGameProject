@@ -8,7 +8,8 @@ from collision import (
 )
 
 class stage_03:
-    ASTEROID_INTERVAL = 10.0
+    ASTEROID_MIN_INTERVAL = 5.0
+    ASTEROID_MAX_INTERVAL = 12.0
     ASTEROIDS_PER_SPAWN = 20
     ASTEROID_PASS_THROUGH_CHANCE = 0.4
     ASTEROID_FRAMES = (
@@ -37,7 +38,9 @@ class stage_03:
         self.warning_effect=WarningEffect()
         self.asteroids=[]
         self.explosions=[]
-        self.next_asteroid_at=get_time() + self.ASTEROID_INTERVAL
+        self.next_asteroid_at=(
+            get_time() + self._get_random_asteroid_interval()
+        )
         self.last_asteroid_update_at=get_time()
         self.Tile_01=load_image('Map_03/purple_space/P_Tile_01.png')
         self.Tile_02=load_image('Map_03/purple_space/P_Tile_11.png')
@@ -90,6 +93,12 @@ class stage_03:
                 'collision_offset_x': 0, 'collision_offset_y': -30,
             },
         ]
+
+    def _get_random_asteroid_interval(self):
+        return random.uniform(
+            self.ASTEROID_MIN_INTERVAL,
+            self.ASTEROID_MAX_INTERVAL,
+        )
 
     def _get_platform_collision_box(self, platform):
         x = platform['x'] + platform['collision_offset_x']
@@ -208,7 +217,9 @@ class stage_03:
                     'frame_index': 1,
                     'animation_time': 0,
                 })
-            self.next_asteroid_at = now + self.ASTEROID_INTERVAL
+            self.next_asteroid_at = (
+                now + self._get_random_asteroid_interval()
+            )
 
         active_explosions = []
         for explosion in self.explosions:
