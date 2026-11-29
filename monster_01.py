@@ -5,6 +5,7 @@ class monster_01:
     CHASE_RANGE_X = TILE_SIZE * 2
     ATTACK_RANGE_X = TILE_SIZE
     ATTACK_RANGE_Y = TILE_SIZE
+    FIRE_ATTACK_DAMAGE = 2
     COLLISION_HALF_WIDTH = 25
     PLATFORM_FOOT_OFFSET = 22
     SUPPORT_TOLERANCE = 1
@@ -111,7 +112,7 @@ class monster_01:
         ):
             return False
 
-        self.health = 0
+        self.health = max(0, self.health - self.FIRE_ATTACK_DAMAGE)
         self._update_hit_state()
         return True
 
