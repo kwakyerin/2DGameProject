@@ -18,20 +18,28 @@ SCREEN_WIDTH = 1100
 SCREEN_EDGE = 25
 TRANSFORM_COOLDOWN = 11.0
 STAGES = (stage_01, stage_01_1, stage_02, stage_02_1, stage_03, eventmap, bossmap)
-START_STAGE = stage_02
+START_STAGE = stage_01
 
 #월드 구성하는 객체들 초기화
 def reset_world():
     global running, character, transformeffect, treat_effect
     global fire_effect, fire_attack_effect, bubble_effect
     global ui
-    global stage1,stage_index,monster,attack_hit,transform_cooldown_until
+    global stage1,stage_index,monsters,attack_hit,transform_cooldown_until
 
     running=True
     stage_index=STAGES.index(START_STAGE)
     stage1=STAGES[stage_index]()
     character=Pink()
-    monster=monster_01()
+    monsters = [
+        monster_01(250, 55),
+        monster_01(550, 55),
+        monster_01(850, 55),
+        monster_01(200, 402),
+        monster_01(480, 282),
+        monster_01(730, 507),
+        monster_01(700, 152),
+    ]
     attack_hit=False
     transform_cooldown_until=0
     transformeffect=transform_effect(character.x,character.y)
@@ -50,9 +58,13 @@ def update_world():
     previous_y = character.y
     character.update()
     if stage_index == 0:
-        monster.update(character)
+        for monster in monsters:
+            monster.update(character, stage1)
         if character.is_attack and not attack_hit:
-            attack_hit = monster.hit_by(character)
+            for monster in monsters:
+                if monster.hit_by(character):
+                    attack_hit = True
+                    break
 
     if character.x >= SCREEN_WIDTH - SCREEN_EDGE:
         if stage_index < len(STAGES) - 1:
@@ -85,12 +97,13 @@ def update_world():
         stage1.update_asteroids(character)
 
     hurt = getattr(character, 'hurt', None)
-    if (
-        stage_index == 0
-        and monster.check_character_contact(character)
-        and callable(hurt)
-    ):
-        hurt()
+    if stage_index == 0:
+        touching_monster = False
+        for monster in monsters:
+            if monster.check_character_contact(character):
+                touching_monster = True
+        if touching_monster and callable(hurt):
+            hurt()
     ui.update(character.is_hurt)
 
     transformeffect.x=character.x
@@ -108,7 +121,8 @@ def render_world():
     clear_canvas()
     stage1.draw()
     if stage_index == 0:
-        monster.draw()
+        for monster in monsters:
+            monster.draw()
     transformeffect.draw()
     treat_effect.draw()
     fire_effect.draw()

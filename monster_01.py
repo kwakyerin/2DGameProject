@@ -1,26 +1,34 @@
 from pico2d import draw_rectangle, load_image
 
-from collision import CHARACTER_HALF_HEIGHT, CHARACTER_HALF_WIDTH
-
-
 class monster_01:
-    def __init__(self):
+    TILE_SIZE = 50
+    CHASE_RANGE_X = TILE_SIZE * 2
+    ATTACK_RANGE_X = TILE_SIZE
+    ATTACK_RANGE_Y = TILE_SIZE
+    COLLISION_HALF_WIDTH = 25
+    PLATFORM_FOOT_OFFSET = 22
+    SUPPORT_TOLERANCE = 1
+
+    def __init__(self, x=500, y=55):
         self.idle_image = load_image('monster/Green_Slime/Green_Slime_Idle.png')
         self.walk_image = load_image('monster/Green_Slime/Green_Slime_Walk.png')
         self.hurt_image = load_image('monster/Green_Slime/Green_Slime_Hurt.png')
         self.death_image = load_image('monster/Green_Slime/Green_Slime_Death.png')
-        self.x = 500
-        self.y = 55
+        self.x = x
+        self.y = y
         self.state = 'idle'
         self.frame = 0
         self.animation_time = 0
         self.health = 3
-        self.detection_distance = 250
-        self.stop_distance = 60
-        self.speed = 1.5
+        self.detection_distance = self.CHASE_RANGE_X
+        self.stop_distance = self.ATTACK_RANGE_X
+        self.speed = 1.2
         self.direction = 1
         self.left_bound = 60
         self.right_bound = 1040
+        self.vy = 0
+        self.gravity = 0.5
+        self.on_ground = False
         self.character_touching = False
 
     def draw(self):
@@ -99,16 +107,67 @@ class monster_01:
             return False
 
         touching = (
-            abs(self.x - character.x) <= CHARACTER_HALF_WIDTH + 65 / 2
-            and abs(self.y - character.y) <= CHARACTER_HALF_HEIGHT + 120 / 2
+            abs(self.x - character.x) <= self.ATTACK_RANGE_X
+            and abs(self.y - character.y) <= self.ATTACK_RANGE_Y
         )
-        entered_contact = touching and not self.character_touching
+        entered_contact = (
+            touching
+            and not self.character_touching
+        )
         self.character_touching = touching
         return entered_contact
 
-    def update(self, character):
+    def _apply_gravity_and_platform_collisions(
+        self, stage, previous_y
+    ):
+        self.on_ground = False
+        for platform in stage.platforms:
+            left, _, right, top = (
+                stage._get_platform_collision_box(platform)
+            )
+            overlaps_x = (
+                self.x + self.COLLISION_HALF_WIDTH > left
+                and self.x - self.COLLISION_HALF_WIDTH < right
+            )
+            if (
+                overlaps_x
+                and abs(
+                    self.y - (top + self.PLATFORM_FOOT_OFFSET)
+                ) <= self.SUPPORT_TOLERANCE
+            ):
+                self.vy = 0
+                self.on_ground = True
+                return
+
+        previous_bottom = previous_y - self.PLATFORM_FOOT_OFFSET
+        self.vy -= self.gravity
+        self.y += self.vy
+
+        if self.vy <= 0:
+            current_bottom = self.y - self.PLATFORM_FOOT_OFFSET
+            for platform in stage.platforms:
+                left, _, right, top = (
+                    stage._get_platform_collision_box(platform)
+                )
+                overlaps_x = (
+                    self.x + self.COLLISION_HALF_WIDTH > left
+                    and self.x - self.COLLISION_HALF_WIDTH < right
+                )
+                if (
+                    overlaps_x
+                    and previous_bottom >= top
+                    and current_bottom <= top
+                ):
+                    self.y = top + self.PLATFORM_FOOT_OFFSET
+                    self.vy = 0
+                    self.on_ground = True
+                    return
+
+    def update(self, character, stage):
         if self.state == 'dead':
             return
+
+        previous_y = self.y
 
         if self.state in ('hurt', 'death'):
             self.animation_time += 0.01
@@ -119,18 +178,27 @@ class monster_01:
                 if self.frame >= frame_count:
                     self.state = 'dead' if self.state == 'death' else 'idle'
                     self.frame = 0
+            self._apply_gravity_and_platform_collisions(
+                stage, previous_y
+            )
             return
 
         distance_x = character.x - self.x
         absolute_distance = abs(distance_x)
+        same_level = abs(self.y - character.y) <= self.ATTACK_RANGE_Y
         next_state = (
             'walk'
-            if absolute_distance <= self.detection_distance
+            if same_level
+            and absolute_distance <= self.detection_distance
             and absolute_distance > self.stop_distance
             else 'idle'
         )
 
-        if absolute_distance <= self.detection_distance and distance_x != 0:
+        if (
+            same_level
+            and absolute_distance <= self.detection_distance
+            and distance_x != 0
+        ):
             self.direction = 1 if distance_x > 0 else -1
 
         if next_state != self.state:
@@ -147,3 +215,7 @@ class monster_01:
         if self.animation_time >= frame_delay:
             self.frame = (self.frame + 1) % 4
             self.animation_time = 0
+
+        self._apply_gravity_and_platform_collisions(
+            stage, previous_y
+        )
