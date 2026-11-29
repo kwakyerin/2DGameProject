@@ -9,13 +9,14 @@ class monster_01:
     PLATFORM_FOOT_OFFSET = 22
     SUPPORT_TOLERANCE = 1
 
-    def __init__(self, x=500, y=55):
+    def __init__(self, x=500, y=55, draw_y_offset=0):
         self.idle_image = load_image('monster/Green_Slime/Green_Slime_Idle.png')
         self.walk_image = load_image('monster/Green_Slime/Green_Slime_Walk.png')
         self.hurt_image = load_image('monster/Green_Slime/Green_Slime_Hurt.png')
         self.death_image = load_image('monster/Green_Slime/Green_Slime_Death.png')
         self.x = x
         self.y = y
+        self.draw_y_offset = draw_y_offset
         self.state = 'idle'
         self.frame = 0
         self.animation_time = 0
@@ -35,6 +36,7 @@ class monster_01:
         if self.state == 'dead':
             return
 
+        draw_y = self.y - self.draw_y_offset
         if self.state == 'walk':
             image = self.walk_image
             source_x = 341 + self.frame * 362
@@ -55,22 +57,22 @@ class monster_01:
         if self.direction < 0:
             image.clip_composite_draw(
                 source_x, 0, 362, source_height, 0, 'h',
-                self.x, self.y, 65, 120
+                self.x, draw_y, 65, 120
             )
         else:
             image.clip_draw(
                 source_x, 0, 362, source_height,
-                self.x, self.y, 65, 120
+                self.x, draw_y, 65, 120
             )
 
         if self.state != 'death':
-            self.draw_health_bar()
+            self.draw_health_bar(draw_y)
 
-    def draw_health_bar(self):
+    def draw_health_bar(self, y):
         bar_width = 48
         bar_height = 3
         left = self.x - bar_width / 2
-        bottom = self.y + 35
+        bottom = y + 35
 
         draw_rectangle(
             left, bottom, left + bar_width, bottom + bar_height,

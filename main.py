@@ -35,10 +35,10 @@ def reset_world():
         monster_01(250, 55),
         monster_01(550, 55),
         monster_01(850, 55),
-        monster_01(200, 402),
-        monster_01(480, 282),
-        monster_01(730, 507),
-        monster_01(700, 152),
+        monster_01(200, 402, draw_y_offset=5),
+        monster_01(480, 282, draw_y_offset=5),
+        monster_01(730, 507, draw_y_offset=5),
+        monster_01(700, 152, draw_y_offset=5),
     ]
     attack_hit=False
     transform_cooldown_until=0
