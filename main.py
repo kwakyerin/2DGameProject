@@ -20,7 +20,7 @@ SCREEN_WIDTH = 1100
 SCREEN_EDGE = 25
 TRANSFORM_COOLDOWN = 11.0
 STAGES = (stage_01, stage_01_1, stage_02, stage_02_1, stage_03, eventmap, bossmap)
-START_STAGE = stage_01_1
+START_STAGE = stage_02_1
 
 #월드 구성하는 객체들 초기화
 def reset_world():
@@ -44,7 +44,10 @@ def reset_world():
         monster_01(700, 152, draw_y_offset=5),
     ]
     centipedes = [monster_02(800, 55)]
-    items = [Item('blue', 550, 205)]
+    items = {
+        1: [Item('blue', 550, 205)],
+        3: [Item('yellow', 200, 100)],
+    }
     attack_hit=False
     transform_cooldown_until=0
     transformeffect=transform_effect(character.x,character.y)
@@ -171,9 +174,8 @@ def render_world():
     stage1.draw()
     for monster in get_stage_monsters():
         monster.draw()
-    if stage_index == 1:
-        for item in items:
-            item.draw()
+    for item in items.get(stage_index, ()):
+        item.draw()
     transformeffect.draw()
     treat_effect.draw()
     fire_effect.draw()
