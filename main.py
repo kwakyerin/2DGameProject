@@ -12,20 +12,22 @@ from stage_03 import stage_03
 from eventmap import eventmap
 from bossmap import bossmap
 from monster_01 import monster_01
+from monster_02 import monster_02
 from UI import UI
 
 SCREEN_WIDTH = 1100
 SCREEN_EDGE = 25
 TRANSFORM_COOLDOWN = 11.0
 STAGES = (stage_01, stage_01_1, stage_02, stage_02_1, stage_03, eventmap, bossmap)
-START_STAGE = stage_01
+START_STAGE = stage_01_1
 
 #월드 구성하는 객체들 초기화
 def reset_world():
     global running, character, transformeffect, treat_effect
     global fire_effect, fire_attack_effect, bubble_effect
     global ui
-    global stage1,stage_index,monsters,attack_hit,transform_cooldown_until
+    global stage1,stage_index,monsters,centipedes,attack_hit
+    global transform_cooldown_until
 
     running=True
     stage_index=STAGES.index(START_STAGE)
@@ -40,6 +42,7 @@ def reset_world():
         monster_01(730, 507, draw_y_offset=5),
         monster_01(700, 152, draw_y_offset=5),
     ]
+    centipedes = [monster_02(800, 55)]
     attack_hit=False
     transform_cooldown_until=0
     transformeffect=transform_effect(character.x,character.y)
@@ -57,14 +60,14 @@ def update_world():
     previous_x = character.x
     previous_y = character.y
     character.update()
-    if stage_index == 0:
-        for monster in monsters:
-            monster.update(character, stage1)
-        if character.is_attack and not attack_hit:
-            for monster in monsters:
-                if monster.hit_by(character):
-                    attack_hit = True
-                    break
+    active_monsters = get_stage_monsters()
+    for monster in active_monsters:
+        monster.update(character, stage1)
+    if character.is_attack and not attack_hit:
+        for monster in active_monsters:
+            if monster.hit_by(character):
+                attack_hit = True
+                break
 
     if character.x >= SCREEN_WIDTH - SCREEN_EDGE:
         if stage_index < len(STAGES) - 1:
@@ -97,9 +100,9 @@ def update_world():
         stage1.update_asteroids(character)
 
     hurt = getattr(character, 'hurt', None)
-    if stage_index == 0:
+    if stage_index in (0, 1):
         touching_monster = False
-        for monster in monsters:
+        for monster in get_stage_monsters():
             if bubble_effect.is_active:
                 monster.character_touching = False
             elif monster.check_character_contact(character):
@@ -119,12 +122,12 @@ def update_world():
     treat_effect.update(character.x, character.y)
     fire_effect.update(character.x, character.y)
     fire_attack_effect.update()
-    if stage_index == 0:
+    if stage_index in (0, 1):
         for projectile in fire_attack_effect.projectiles[:]:
             frame = FireAttackEffect.FRAME_RECTS[projectile['frame']]
             projectile_width = frame[2] * FireAttackEffect.DRAW_SCALE
             projectile_height = frame[3] * FireAttackEffect.DRAW_SCALE
-            for monster in monsters:
+            for monster in get_stage_monsters():
                 if monster.hit_by_fire_attack(
                     projectile['x'],
                     projectile['y'],
@@ -140,9 +143,8 @@ def update_world():
 def render_world():
     clear_canvas()
     stage1.draw()
-    if stage_index == 0:
-        for monster in monsters:
-            monster.draw()
+    for monster in get_stage_monsters():
+        monster.draw()
     transformeffect.draw()
     treat_effect.draw()
     fire_effect.draw()
@@ -153,6 +155,14 @@ def render_world():
         stage1.draw_white_flash()
     ui.draw()
     update_canvas()
+
+
+def get_stage_monsters():
+    if stage_index == 0:
+        return monsters
+    if stage_index == 1:
+        return centipedes
+    return ()
 
 #캐릭터를 바꿀 때 현재 플레이 상태 유지
 def transform_character(character_class):

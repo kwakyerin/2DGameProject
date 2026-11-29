@@ -2,7 +2,7 @@ from pico2d import draw_rectangle, load_image
 
 class monster_01:
     TILE_SIZE = 50
-    CHASE_RANGE_X = TILE_SIZE * 2
+    CHASE_RANGE_X = TILE_SIZE * 3
     ATTACK_RANGE_X = TILE_SIZE
     ATTACK_RANGE_Y = TILE_SIZE
     FIRE_ATTACK_DAMAGE = 2
