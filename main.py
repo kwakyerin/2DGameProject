@@ -66,6 +66,14 @@ def stop_active_skills():
     bubble_effect.is_active = False
     fire_attack_effect.projectiles.clear()
 
+def is_skill_active():
+    return (
+        treat_effect.is_active
+        or fire_effect.is_active
+        or bubble_effect.is_active
+        or bool(fire_attack_effect.projectiles)
+    )
+
 #게임 상태 업데이트
 def update_world():
     global stage1,stage_index,attack_hit
@@ -249,7 +257,10 @@ def handle_events():
                 character.jump()
             elif event.key in (SDLK_1, SDLK_2, SDLK_3):
                 now = get_time()
-                if now >= transform_cooldown_until:
+                if (
+                    now >= transform_cooldown_until
+                    and not is_skill_active()
+                ):
                     if event.key==SDLK_1:
                         transform_character(Pink)
                     elif event.key==SDLK_2:
