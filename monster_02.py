@@ -71,7 +71,7 @@ class monster_02:
             / self.FRAME_SIZE
         )
         draw_y = self.y + self.DRAW_Y_OFFSET
-        if self.direction < 0:
+        if self.direction > 0:
             image.clip_composite_draw(
                 source_x, 0, self.FRAME_SIZE, self.FRAME_SIZE,
                 0, 'h', draw_x, draw_y, self.DRAW_WIDTH, self.DRAW_HEIGHT

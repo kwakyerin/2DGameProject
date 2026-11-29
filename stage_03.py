@@ -175,7 +175,7 @@ class stage_03:
                 draw_height,
             )
 
-    def update_asteroids(self, character):
+    def update_asteroids(self, character, is_invincible=False):
         now = get_time()
         elapsed = now - self.last_asteroid_update_at
         self.last_asteroid_update_at = now
@@ -206,7 +206,7 @@ class stage_03:
                 and self._explosion_overlaps_character(explosion, character)
             ):
                 hurt = getattr(character, 'hurt', None)
-                if callable(hurt):
+                if callable(hurt) and not is_invincible:
                     hurt()
                 explosion['hit_character'] = True
             active_explosions.append(explosion)
