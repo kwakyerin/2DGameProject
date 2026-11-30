@@ -26,6 +26,9 @@ class UI:
     YELLOW_Y_OFFSET = -2
     RIGHT_MARGIN = 20
     TOP_MARGIN = 20
+    NEXT_WIDTH = 180
+    NEXT_HEIGHT = 120
+    NEXT_BOTTOM_MARGIN = 20
     SCREEN_WIDTH = 1100
     SCREEN_HEIGHT = 670
 
@@ -37,6 +40,7 @@ class UI:
         self.lock_image = load_image('UI/Lock.png')
         self.full_heart_image = load_image('UI/Heart_01.png')
         self.empty_heart_image = load_image('UI/Heart_02.png')
+        self.next_image = load_image('UI/Next.png')
         self.lost_hearts = 0
         self.was_hurt = False
 
@@ -152,3 +156,8 @@ class UI:
                 else self.full_heart_image
             )
             image.draw(x, y, self.HEART_SIZE, self.HEART_SIZE)
+
+    def draw_next(self):
+        x = self.SCREEN_WIDTH - self.RIGHT_MARGIN - self.NEXT_WIDTH // 2
+        y = self.NEXT_BOTTOM_MARGIN + self.NEXT_HEIGHT // 2
+        self.next_image.draw(x, y, self.NEXT_WIDTH, self.NEXT_HEIGHT)
