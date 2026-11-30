@@ -5,7 +5,7 @@ from collision import check_platform_collision
 
 class eventmap:
     STAR_FRAME_LEFTS = (36, 282, 535, 810, 1090, 1360, 1621, 1870)
-    STAR_FRAME_DELAY = 0.07
+    STAR_FRAME_DELAY = 0.1
     STAR_DRAW_WIDTH = 68
     STAR_DRAW_HEIGHT = 73
     STAR_SCALE_RANGE = (0.7, 1.8)
