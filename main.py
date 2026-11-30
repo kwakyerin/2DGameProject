@@ -27,6 +27,11 @@ ITEM_CHARACTER_CLASSES = {
     'blue': Blue,
     'yellow': Yellow,
 }
+TRANSFORM_KEY_COLORS = {
+    SDLK_1: 'pink',
+    SDLK_2: 'blue',
+    SDLK_3: 'yellow',
+}
 START_STAGE = stage_01_1
 
 #월드 구성하는 객체들 초기화
@@ -35,6 +40,7 @@ def reset_world():
     global fire_effect, fire_attack_effect, bubble_effect
     global ui
     global stage1,stage_index,monsters,centipedes,items,attack_hit
+    global unlocked_colors
     global transform_cooldown_until
 
     running=True
@@ -55,6 +61,7 @@ def reset_world():
         1: [Item('blue', 550, 205)],
         3: [Item('yellow', 200, 100)],
     }
+    unlocked_colors = {'pink'}
     attack_hit=False
     transform_cooldown_until=0
     transformeffect=transform_effect(character.x,character.y)
@@ -86,6 +93,13 @@ def is_skill_active():
         or bool(fire_attack_effect.projectiles)
     )
 
+def can_transform_color(color, now):
+    return (
+        color in unlocked_colors
+        and now >= transform_cooldown_until
+        and not is_skill_active()
+    )
+
 def get_skill_cooldown_progress(effect):
     if not effect.is_active:
         return 1
@@ -97,6 +111,7 @@ def collect_items():
 
     for item in items.get(stage_index, [])[:]:
         if item.check_collision(character):
+            unlocked_colors.add(item.color)
             transform_character(ITEM_CHARACTER_CLASSES[item.color])
             items[stage_index].remove(item)
 
@@ -259,7 +274,7 @@ def render_world():
         'pink': get_skill_cooldown_progress(treat_effect),
         'blue': get_skill_cooldown_progress(bubble_effect),
         'yellow': get_skill_cooldown_progress(fire_effect),
-    })
+    }, unlocked_colors)
     update_canvas()
 
 
@@ -337,18 +352,11 @@ def handle_events():
                     character.speed=0
             elif event.key==SDLK_w:
                 character.jump()
-            elif event.key in (SDLK_1, SDLK_2, SDLK_3):
+            elif event.key in TRANSFORM_KEY_COLORS:
                 now = get_time()
-                if (
-                    now >= transform_cooldown_until
-                    and not is_skill_active()
-                ):
-                    if event.key==SDLK_1:
-                        transform_character(Pink)
-                    elif event.key==SDLK_2:
-                        transform_character(Blue)
-                    else:
-                        transform_character(Yellow)
+                color = TRANSFORM_KEY_COLORS[event.key]
+                if can_transform_color(color, now):
+                    transform_character(ITEM_CHARACTER_CLASSES[color])
                     transform_cooldown_until = now + TRANSFORM_COOLDOWN
             elif event.key==SDLK_k:
                 if not is_raining():

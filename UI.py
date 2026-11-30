@@ -14,6 +14,7 @@ class UI:
     PINK_IMAGE_SIZE = 90
     COOLDOWN_START_OPACITY = 0.15
     COOLDOWN_END_OPACITY = 0.65
+    LOCK_IMAGE_SIZE = 64
     BLUE_SLOT_X_RATIO = 0.50
     BLUE_IMAGE_WIDTH = 78
     BLUE_IMAGE_HEIGHT = 80
@@ -33,6 +34,7 @@ class UI:
         self.pink_image = load_image('UI/Pink.png')
         self.blue_image = load_image('UI/Blue.png')
         self.yellow_image = load_image('UI/Yellow.png')
+        self.lock_image = load_image('UI/Lock.png')
         self.full_heart_image = load_image('UI/Heart_01.png')
         self.empty_heart_image = load_image('UI/Heart_02.png')
         self.lost_hearts = 0
@@ -49,7 +51,16 @@ class UI:
     def heal(self):
         self.lost_hearts = max(0, self.lost_hearts - 1)
 
-    def _draw_profile(self, image, x, y, width, height, progress):
+    def _draw_profile(
+        self, image, x, y, width, height, progress, is_unlocked
+    ):
+        if not is_unlocked:
+            image.draw(x, y, width, height)
+            self.lock_image.draw(
+                x, y, self.LOCK_IMAGE_SIZE, self.LOCK_IMAGE_SIZE
+            )
+            return
+
         progress = max(0, min(1, progress))
         opacity = (
             1
@@ -64,8 +75,10 @@ class UI:
         image.draw(x, y, width, height)
         image.opacify(1)
 
-    def draw(self, cooldown_progress=None):
+    def draw(self, cooldown_progress=None, unlocked_colors=None):
         cooldown_progress = cooldown_progress or {}
+        if unlocked_colors is None:
+            unlocked_colors = ('pink', 'blue', 'yellow')
         panel_x = self.PANEL_LEFT_MARGIN + self.PANEL_WIDTH / 2
         panel_y = (
             self.SCREEN_HEIGHT
@@ -93,6 +106,7 @@ class UI:
             self.PINK_IMAGE_SIZE,
             self.PINK_IMAGE_SIZE,
             cooldown_progress.get('pink', 1),
+            'pink' in unlocked_colors,
         )
         blue_x = (
             panel_left
@@ -106,6 +120,7 @@ class UI:
             self.BLUE_IMAGE_WIDTH,
             self.BLUE_IMAGE_HEIGHT,
             cooldown_progress.get('blue', 1),
+            'blue' in unlocked_colors,
         )
         yellow_x = (
             panel_left + self.PANEL_WIDTH * self.YELLOW_SLOT_X_RATIO
@@ -117,6 +132,7 @@ class UI:
             self.YELLOW_IMAGE_WIDTH,
             self.YELLOW_IMAGE_HEIGHT,
             cooldown_progress.get('yellow', 1),
+            'yellow' in unlocked_colors,
         )
 
         y = self.SCREEN_HEIGHT - self.TOP_MARGIN - self.HEART_SIZE / 2
