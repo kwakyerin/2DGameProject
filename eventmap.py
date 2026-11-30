@@ -12,6 +12,9 @@ class eventmap:
     STAR_TRAVEL_X = 180
     STAR_TRAVEL_Y = 150
     STAR_WAIT_RANGE = (1.0, 4.0)
+    TWINKLE_FRAME_COUNT = 8
+    TWINKLE_FRAME_WIDTH = 271
+    TWINKLE_FRAME_DELAY = 0.08
 
     def __init__(self):
         self.retained_colors = {}
@@ -20,6 +23,7 @@ class eventmap:
 
         self.background=load_image('Event_Map/black_background.png')
         self.star = load_image('Effect/Star.png')
+        self.twinkle = load_image('Effect/Star_02.png')
         
         self.Tile_01=load_image('Event_Map/Pink.png')
         self.Tile_02=load_image('Event_Map/Blue.png')
@@ -128,6 +132,8 @@ class eventmap:
 
         self.star_origin = None
         self.star_start_time = get_time()
+        self.twinkle_position = None
+        self.twinkle_start_time = self.star_start_time
 
     def change_color(self, color):
         if color == self.current_color:
@@ -175,6 +181,8 @@ class eventmap:
             )
 
         now = get_time()
+        self._draw_twinkle(now)
+
         if now < self.star_start_time:
             return
 
@@ -205,6 +213,26 @@ class eventmap:
         self.star.clip_draw(
             self.STAR_FRAME_LEFTS[star_frame], 220, 280, 300,
             star_x, star_y, *self.star_draw_size,
+        )
+
+    def _draw_twinkle(self, now):
+        if now < self.twinkle_start_time:
+            return
+
+        if self.twinkle_position is None:
+            self.twinkle_position = (randint(40, 1060), randint(40, 610))
+            self.twinkle_start_time = now
+
+        frame = int((now - self.twinkle_start_time) / self.TWINKLE_FRAME_DELAY)
+        if frame >= self.TWINKLE_FRAME_COUNT:
+            self.twinkle_position = None
+            self.twinkle_start_time = now + uniform(*self.STAR_WAIT_RANGE)
+            return
+
+        x, y = self.twinkle_position
+        self.twinkle.clip_draw(
+            frame * self.TWINKLE_FRAME_WIDTH, 224, self.TWINKLE_FRAME_WIDTH, 300,
+            x, y, 72, 80,
         )
 
     def update(self):
