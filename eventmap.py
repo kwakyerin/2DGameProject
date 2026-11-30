@@ -128,33 +128,6 @@ class eventmap:
         self.star_origin = None
         self.star_start_time = get_time()
 
-    def _pick_star_origin(self):
-        while True:
-            x = randint(40 + self.STAR_TRAVEL_X, 1060)
-            y = randint(325, 610)
-            if not any(
-                self._star_path_crosses_platform(x, y, platform)
-                for platform in self.platforms
-            ):
-                return x, y
-
-    def _star_path_crosses_platform(self, x, y, platform):
-        half_width = (platform['width'] + self.STAR_DRAW_WIDTH) / 2 + 1
-        half_height = (platform['height'] + self.STAR_DRAW_HEIGHT) / 2 + 1
-        dx = x - platform['x']
-        dy = y - platform['y']
-
-        # Compare the portions of the fall that overlap the block on each axis.
-        entry = max(
-            0, (dx - half_width) / self.STAR_TRAVEL_X,
-            (dy - half_height) / self.STAR_TRAVEL_Y,
-        )
-        departure = min(
-            1, (dx + half_width) / self.STAR_TRAVEL_X,
-            (dy + half_height) / self.STAR_TRAVEL_Y,
-        )
-        return entry <= departure
-
     def change_color(self, color):
         if color == self.current_color:
             return
@@ -205,7 +178,10 @@ class eventmap:
             return
 
         if self.star_origin is None:
-            self.star_origin = self._pick_star_origin()
+            self.star_origin = (
+                randint(40 + self.STAR_TRAVEL_X, 1060),
+                randint(40 + self.STAR_TRAVEL_Y, 610),
+            )
             self.star_start_time = now
 
         elapsed_frames = (now - self.star_start_time) / self.STAR_FRAME_DELAY
