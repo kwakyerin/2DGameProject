@@ -22,8 +22,8 @@ class bossmap:
 
         pass
 
-    def update(self):
-        pass
+    def update(self, character):
+        self.boss.update(character, self.left, self.right)
 
     def resolve_character_collision(self, character, previous_x, previous_y):
         character.on_ground = False

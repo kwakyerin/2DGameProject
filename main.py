@@ -280,6 +280,8 @@ def update_world():
         stage1.update_rain()
     elif stage_index == 4:
         stage1.update_asteroids(character, bubble_effect.is_active)
+    elif isinstance(stage1, bossmap):
+        stage1.update(character)
 
     if is_raining():
         stop_active_skills()
