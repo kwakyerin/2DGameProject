@@ -13,6 +13,7 @@ from eventmap import eventmap
 from bossmap import bossmap
 from monster_01 import monster_01
 from monster_02 import monster_02
+from monster_05 import monster_05
 from monster_cloud import Cloud
 from UI import UI
 from item import Item
@@ -45,7 +46,7 @@ def reset_world():
     global fire_effect, fire_attack_effect, bubble_effect
     global ui
     global stage1,stage_index,monsters,centipedes,items,attack_hit
-    global cloud_monsters
+    global cloud_monsters, stage_02_1_monster
     global earliest_stage_index
     global unlocked_colors
     global transform_cooldown_until
@@ -69,6 +70,7 @@ def reset_world():
         Cloud(x, 405, SCREEN_WIDTH, SCREEN_HEIGHT)
         for x in (200, 820)
     ]
+    stage_02_1_monster = monster_05(690, 260)
     items = {
         1: [Item('blue', 550, 205)],
         3: [Item('yellow', 200, 100)],
@@ -370,7 +372,7 @@ def get_stage_monsters():
     if stage_index == 2:
         return cloud_monsters
     if stage_index == 3:
-        return (stage1.monster,)
+        return (stage_02_1_monster,)
     return ()
 
 #캐릭터를 바꿀 때 현재 플레이 상태 유지

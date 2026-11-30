@@ -2,6 +2,7 @@ from pico2d import get_time, load_image
 
 
 class monster_05:
+    MAX_HEALTH = 5
     IDLE_FRAME_LEFTS = (32, 294, 554, 808, 1062, 1318, 1583)
     IDLE_FRAME_BOTTOM = 30
     IDLE_FRAME_WIDTH = 176
@@ -20,6 +21,8 @@ class monster_05:
         2: ((550, 16, 654, 43), (682, 16, 730, 30),
             (676, 30, 730, 43), (550, 43, 730, 144)),
     }
+    DEATH_FRAME_LEFTS = (34, 296, 556, 803, 1062, 1320, 1587)
+    DEATH_FRAME_DURATION = 0.12
     DRAW_WIDTH = 110
     DRAW_SCALE = DRAW_WIDTH / IDLE_FRAME_WIDTH
     DRAW_HEIGHT = round(IDLE_FRAME_HEIGHT * DRAW_SCALE)
@@ -28,48 +31,72 @@ class monster_05:
         self.x = x
         self.y = y
         self.state = 'idle'
+        self.health = self.MAX_HEALTH
         self.idle_image = load_image('Monster_05/Idle.png')
         self.hurt_image = load_image('Monster_05/Hurt.png')
+        self.death_image = load_image('Monster_05/Die.png')
         self.animation_started_at = get_time()
 
-    def _start_hurt(self):
-        self.state = 'hurt'
+    def _take_hit(self):
+        self.health -= 1
+        self.state = 'death' if self.health == 0 else 'hurt'
         self.animation_started_at = get_time()
 
     def hit_by(self, character):
         distance_x = self.x - character.x
         if (
-            distance_x * character.dir <= 0
+            self.health == 0
+            or distance_x * character.dir <= 0
             or abs(distance_x) > 85
             or abs(self.y - character.y) > 80
         ):
             return False
 
-        self._start_hurt()
+        self._take_hit()
         return True
 
     def hit_by_fire_attack(self, x, y, projectile_width, projectile_height):
         if (
-            abs(self.x - x) > (self.DRAW_WIDTH + projectile_width) / 2
+            self.health == 0
+            or abs(self.x - x) > (self.DRAW_WIDTH + projectile_width) / 2
             or abs(self.y - y) > (self.DRAW_HEIGHT + projectile_height) / 2
         ):
             return False
 
-        self._start_hurt()
+        self._take_hit()
         return True
 
     def update(self, _character, _stage):
         now = get_time()
+        elapsed = now - self.animation_started_at
         if (
             self.state == 'hurt'
-            and now - self.animation_started_at
-            >= len(self.HURT_FRAME_LEFTS) * self.HURT_FRAME_DURATION
+            and elapsed >= len(self.HURT_FRAME_LEFTS) * self.HURT_FRAME_DURATION
         ):
             self.state = 'idle'
             self.animation_started_at = now
+        elif (
+            self.state == 'death'
+            and elapsed >= len(self.DEATH_FRAME_LEFTS) * self.DEATH_FRAME_DURATION
+        ):
+            self.state = 'dead'
 
     def draw(self):
+        if self.state == 'dead':
+            return
+
         elapsed = get_time() - self.animation_started_at
+        if self.state == 'death':
+            frame = min(
+                int(elapsed / self.DEATH_FRAME_DURATION), len(self.DEATH_FRAME_LEFTS) - 1
+            )
+            self.death_image.clip_draw(
+                self.DEATH_FRAME_LEFTS[frame], self.IDLE_FRAME_BOTTOM,
+                self.IDLE_FRAME_WIDTH, self.IDLE_FRAME_HEIGHT,
+                self.x, self.y, self.DRAW_WIDTH, self.DRAW_HEIGHT,
+            )
+            return
+
         if self.state == 'hurt':
             frame = min(
                 int(elapsed / self.HURT_FRAME_DURATION), len(self.HURT_FRAME_LEFTS) - 1
