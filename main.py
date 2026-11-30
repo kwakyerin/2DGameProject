@@ -25,6 +25,7 @@ RESPAWN_EDGE_PADDING = 10
 AUTO_RESPAWN_AFTER_DEATH = False
 TRANSFORM_COOLDOWN = 5.0
 STAGES = (stage_01, stage_01_1, stage_02, stage_02_1, stage_03, eventmap, bossmap)
+ARROW_GATED_STAGES = (0, 1, 3)
 ITEM_CHARACTER_CLASSES = {
     'pink': Pink,
     'blue': Blue,
@@ -43,11 +44,13 @@ def reset_world():
     global fire_effect, fire_attack_effect, bubble_effect
     global ui
     global stage1,stage_index,monsters,centipedes,items,attack_hit
+    global earliest_stage_index
     global unlocked_colors
     global transform_cooldown_until
 
     running=True
     stage_index=STAGES.index(START_STAGE)
+    earliest_stage_index = 0
     stage1=STAGES[stage_index]()
     character=Pink()
     monsters = [
@@ -184,6 +187,7 @@ def place_character_at_respawn():
 #게임 상태 업데이트
 def update_world():
     global stage1,stage_index,attack_hit
+    global earliest_stage_index
 
     if character.is_dead:
         character.update()
@@ -201,7 +205,7 @@ def update_world():
         return
 
     # Use the clear state from the previous frame so the arrow is drawn first.
-    can_advance = stage_index not in (0, 1, 3) or is_stage_cleared()
+    can_advance = stage_index not in ARROW_GATED_STAGES or is_stage_cleared()
     # Make a newly revealed orb collectible after it has been drawn.
     previous_stage_index = stage_index
     stage_items = get_visible_stage_items()
@@ -221,13 +225,15 @@ def update_world():
         if can_advance and stage_index < len(STAGES) - 1:
             stage_index += 1
             stage1 = STAGES[stage_index]()
+            if previous_stage_index in ARROW_GATED_STAGES:
+                earliest_stage_index = stage_index
             character.x = SCREEN_EDGE
             previous_x = character.x
         else:
             character.x = SCREEN_WIDTH - SCREEN_EDGE
             previous_x = character.x
     elif character.x <= SCREEN_EDGE:
-        if stage_index > 0:
+        if stage_index > earliest_stage_index:
             stage_index -= 1
             stage1 = STAGES[stage_index]()
             character.x = SCREEN_WIDTH - SCREEN_EDGE
