@@ -41,9 +41,11 @@ def reset_world():
     global ui
     global stage1,stage_index,monsters,centipedes,items,attack_hit
     global unlocked_colors
+    global game_over
     global transform_cooldown_until
 
     running=True
+    game_over=False
     stage_index=STAGES.index(START_STAGE)
     stage1=STAGES[stage_index]()
     character=Pink()
@@ -105,6 +107,12 @@ def get_skill_cooldown_progress(effect):
         return 1
     return min(effect.elapsed_time / effect.DURATION, 1)
 
+def start_death_if_out_of_lives():
+    global game_over
+    if not game_over and ui.lost_hearts >= UI.HEART_COUNT:
+        game_over = True
+        character.die()
+
 def collect_items():
     if is_skill_active():
         return
@@ -164,6 +172,10 @@ def respawn_after_fall():
 #게임 상태 업데이트
 def update_world():
     global stage1,stage_index,attack_hit
+
+    if game_over:
+        character.update()
+        return
 
     previous_x = character.x
     previous_y = character.y
@@ -229,6 +241,7 @@ def update_world():
         ):
             hurt()
     ui.update(character.is_hurt)
+    start_death_if_out_of_lives()
 
     transformeffect.x=character.x
     transformeffect.y=character.y
@@ -325,6 +338,8 @@ def handle_events():
         elif event.type==SDL_KEYDOWN:
             if event.key==SDLK_ESCAPE:
                 running=False
+            elif game_over:
+                continue
             elif event.key==SDLK_a:
                 character.dir=-1
                 character.speed=4
@@ -368,7 +383,7 @@ def handle_events():
                         treat_effect.start(character.x, character.y)
                         ui.heal()
 
-        elif event.type==SDL_KEYUP:
+        elif event.type==SDL_KEYUP and not game_over:
             if event.key==SDLK_a and character.dir==-1:
                 character.speed=0
                 character.frame=0

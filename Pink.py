@@ -5,12 +5,15 @@ class Pink:
     HURT_BLINK_INTERVAL = 0.1
     HURT_BLINK_CYCLES = 2
     HURT_FRAME_SEQUENCE = (1, 2, 1, 2)
+    DEATH_FRAME_COUNT = 8
+    DEATH_FRAME_DELAY = 0.1
 
     def __init__(self):
         self.idle_image = load_image('Pink/Pink_Idle.png')
         self.run_image = load_image('Pink/Pink_Run.png')
         self.attack_image = load_image('Pink/Pink_Attack2.png')
         self.hurt_image = load_image('Pink/Pink_Hurt.png')
+        self.death_image = load_image('Pink/Pink_Death.png')
         self.jump_image = load_image('Pink/Pink_Jump.png')
 
         self.x = 35
@@ -26,27 +29,31 @@ class Pink:
 
         self.is_attack = False
         self.is_hurt = False
+        self.is_dead = False
         self.hurt_cycles_remaining = 0
         self.hurt_blink_time = 0
         self.animation_time = 0
 
     def draw(self):
-        if (
-            self.is_hurt
-            and self.hurt_blink_time
-            < self.HURT_BLINK_INTERVAL * self.HURT_BLINK_CYCLES * 2
-            and int(self.hurt_blink_time / self.HURT_BLINK_INTERVAL) % 2
-        ):
-            return
-
-        if self.is_hurt:
-            image = self.hurt_image
-        elif self.is_attack:
-            image = self.attack_image
-        elif self.speed == 0:
-            image = self.idle_image
+        if self.is_dead:
+            image = self.death_image
         else:
-            image = self.run_image
+            if (
+                self.is_hurt
+                and self.hurt_blink_time
+                < self.HURT_BLINK_INTERVAL * self.HURT_BLINK_CYCLES * 2
+                and int(self.hurt_blink_time / self.HURT_BLINK_INTERVAL) % 2
+            ):
+                return
+
+            if self.is_hurt:
+                image = self.hurt_image
+            elif self.is_attack:
+                image = self.attack_image
+            elif self.speed == 0:
+                image = self.idle_image
+            else:
+                image = self.run_image
 
         frame = self.HURT_FRAME_SEQUENCE[self.frame] if self.is_hurt else self.frame
         if self.dir < 0:
@@ -59,6 +66,15 @@ class Pink:
             )
 
     def update(self):
+        if self.is_dead:
+            self.animation_time += 0.01
+            if self.animation_time >= self.DEATH_FRAME_DELAY:
+                self.animation_time -= self.DEATH_FRAME_DELAY
+                self.frame = min(
+                    self.frame + 1, self.DEATH_FRAME_COUNT - 1
+                )
+            return
+
         self.x += self.dir * self.speed
         self.animation_time += 0.01
 
@@ -109,6 +125,15 @@ class Pink:
             self.speed = 0
             self.frame = 0
             self.animation_time = 0
+
+    def die(self):
+        self.is_dead = True
+        self.is_hurt = False
+        self.is_attack = False
+        self.speed = 0
+        self.vy = 0
+        self.frame = 0
+        self.animation_time = 0
 
     def jump(self):
         if self.on_ground:
