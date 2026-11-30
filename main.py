@@ -46,7 +46,7 @@ def reset_world():
     global fire_effect, fire_attack_effect, bubble_effect
     global ui
     global stage1,stage_index,monsters,centipedes,items,attack_hit
-    global cloud_monsters, stage_02_1_monster
+    global cloud_monsters, stage_02_1_monsters
     global earliest_stage_index
     global unlocked_colors
     global transform_cooldown_until
@@ -70,7 +70,7 @@ def reset_world():
         Cloud(x, 405, SCREEN_WIDTH, SCREEN_HEIGHT)
         for x in (200, 820)
     ]
-    stage_02_1_monster = monster_05(690, 260)
+    stage_02_1_monsters = [monster_05(690, 260), monster_05(560, 540)]
     items = {
         1: [Item('blue', 550, 205)],
         3: [Item('yellow', 200, 100)],
@@ -255,7 +255,8 @@ def update_world():
         for cloud in cloud_monsters:
             cloud.leave_stage()
     elif previous_stage_index == 3 and stage_index != 3:
-        stage_02_1_monster.leave_stage()
+        for monster in stage_02_1_monsters:
+            monster.leave_stage()
 
     stage1.resolve_character_collision(character, previous_x, previous_y)
     if character.y + CHARACTER_HALF_HEIGHT < 0:
@@ -294,9 +295,10 @@ def update_world():
     if stage_index == 2:
         for cloud in cloud_monsters:
             cloud.update_water(character, bubble_effect.is_active)
-    elif stage_index == 3 and stage_02_1_monster.dash_hits(character):
-        if not bubble_effect.is_active:
-            character.hurt()
+    elif stage_index == 3:
+        for monster in stage_02_1_monsters:
+            if monster.dash_hits(character) and not bubble_effect.is_active:
+                character.hurt()
     ui.update(character.is_hurt)
     start_death_if_out_of_lives()
 
@@ -377,7 +379,7 @@ def get_stage_monsters():
     if stage_index == 2:
         return cloud_monsters
     if stage_index == 3:
-        return (stage_02_1_monster,)
+        return stage_02_1_monsters
     return ()
 
 #캐릭터를 바꿀 때 현재 플레이 상태 유지

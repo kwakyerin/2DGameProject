@@ -1,3 +1,5 @@
+from bisect import bisect_right
+
 from pico2d import get_time, load_image
 from collision import CHARACTER_HALF_HEIGHT, CHARACTER_HALF_WIDTH
 
@@ -31,9 +33,10 @@ class monster_05:
     ATTACK_FRAME_BOTTOM = 20
     ATTACK_FRAME_HEIGHT = 120
     ATTACK_BODY_X = (129, 151, 189, 219, 191, 152)
-    ATTACK_FRAME_DURATION = 0.12
-    ATTACK_WINDUP = 2 * ATTACK_FRAME_DURATION
-    ATTACK_DASH_DURATION = 3 * ATTACK_FRAME_DURATION
+    # Two windup frames, three dash frames, and one recovery frame.
+    ATTACK_FRAME_END_TIMES = (0.12, 0.24, 0.48, 0.72, 0.96, 1.08)
+    ATTACK_WINDUP = ATTACK_FRAME_END_TIMES[1]
+    ATTACK_DASH_DURATION = ATTACK_FRAME_END_TIMES[4] - ATTACK_WINDUP
     ATTACK_INTERVAL = 1.6
     DASH_HALF_WIDTH = 28
     DASH_HALF_HEIGHT = 20
@@ -53,6 +56,7 @@ class monster_05:
         self.animation_started_at = get_time()
         self.next_attack_at = self.animation_started_at
         self.attack_direction = 1
+        self.dash_target = None
         self.dash_progress = 0
         self.dash_start = None
         self.dash_hit = False
@@ -92,20 +96,23 @@ class monster_05:
         elapsed = now - self.animation_started_at
         self.dash_start = None
         if self.state == 'attack':
-            if self.ATTACK_WINDUP < elapsed and self.dash_progress < 1:
+            if self.ATTACK_WINDUP <= elapsed and self.dash_progress < 1:
+                if self.dash_target is None:
+                    self.dash_target = (character.x, character.y)
+                    distance_x = character.x - self.x
+                    if distance_x:
+                        self.attack_direction = -1 if distance_x < 0 else 1
+
                 progress = min(
                     1, (elapsed - self.ATTACK_WINDUP) / self.ATTACK_DASH_DURATION
                 )
-                # Close this fraction of the current gap over the remaining dash.
                 step = (progress - self.dash_progress) / (1 - self.dash_progress)
-                distance_x = character.x - self.x
-                if distance_x:
-                    self.attack_direction = -1 if distance_x < 0 else 1
+                target_x, target_y = self.dash_target
                 self.dash_start = (self.x, self.y)
-                self.x += distance_x * step
-                self.y += (character.y - self.y) * step
+                self.x += (target_x - self.x) * step
+                self.y += (target_y - self.y) * step
                 self.dash_progress = progress
-            if elapsed >= len(self.ATTACK_BODY_X) * self.ATTACK_FRAME_DURATION:
+            if elapsed >= self.ATTACK_FRAME_END_TIMES[-1]:
                 self.state = 'idle'
                 self.animation_started_at = now
             return
@@ -132,6 +139,7 @@ class monster_05:
                 self.animation_started_at = now
                 self.next_attack_at = now + self.ATTACK_INTERVAL
                 self.attack_direction = -1 if distance_x < 0 else 1
+                self.dash_target = None
                 self.dash_progress = 0
                 self.dash_hit = False
 
@@ -196,7 +204,7 @@ class monster_05:
 
     def _draw_attack(self, elapsed):
         frame = min(
-            int(elapsed / self.ATTACK_FRAME_DURATION), len(self.ATTACK_BODY_X) - 1
+            bisect_right(self.ATTACK_FRAME_END_TIMES, elapsed), len(self.ATTACK_BODY_X) - 1
         )
         offset_x = self.ATTACK_FRAME_WIDTH / 2 - self.ATTACK_BODY_X[frame]
         self.attack_image.clip_composite_draw(
