@@ -20,7 +20,7 @@ from collision import CHARACTER_HALF_HEIGHT, CHARACTER_HALF_WIDTH
 SCREEN_WIDTH = 1100
 SCREEN_EDGE = 25
 RESPAWN_EDGE_PADDING = 10
-TRANSFORM_COOLDOWN = 11.0
+TRANSFORM_COOLDOWN = 5.0
 STAGES = (stage_01, stage_01_1, stage_02, stage_02_1, stage_03, eventmap, bossmap)
 ITEM_CHARACTER_CLASSES = {
     'pink': Pink,
@@ -32,7 +32,7 @@ TRANSFORM_KEY_COLORS = {
     SDLK_2: 'blue',
     SDLK_3: 'yellow',
 }
-START_STAGE = eventmap
+START_STAGE = stage_01
 
 #월드 구성하는 객체들 초기화
 def reset_world():

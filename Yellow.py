@@ -2,9 +2,8 @@ from pico2d import load_image
 
 
 class Yellow:
-    HURT_BLINK_INTERVAL = 0.1
-    HURT_BLINK_CYCLES = 2
-    HURT_FRAME_SEQUENCE = (1, 2, 1, 2)
+    HURT_FRAME_SEQUENCE = (0, 1, 2, 1, 3)
+    HURT_FRAME_DELAY = 0.08
     DEATH_FRAME_COUNT = 8
     DEATH_FRAME_DELAY = 0.1
 
@@ -30,30 +29,19 @@ class Yellow:
         self.is_attack = False
         self.is_hurt = False
         self.is_dead = False
-        self.hurt_cycles_remaining = 0
-        self.hurt_blink_time = 0
         self.animation_time = 0
 
     def draw(self):
         if self.is_dead:
             image = self.death_image
+        elif self.is_hurt:
+            image = self.hurt_image
+        elif self.is_attack:
+            image = self.attack_image
+        elif self.speed == 0:
+            image = self.idle_image
         else:
-            if (
-                self.is_hurt
-                and self.hurt_blink_time
-                < self.HURT_BLINK_INTERVAL * self.HURT_BLINK_CYCLES * 2
-                and int(self.hurt_blink_time / self.HURT_BLINK_INTERVAL) % 2
-            ):
-                return
-
-            if self.is_hurt:
-                image = self.hurt_image
-            elif self.is_attack:
-                image = self.attack_image
-            elif self.speed == 0:
-                image = self.idle_image
-            else:
-                image = self.run_image
+            image = self.run_image
 
         frame = self.HURT_FRAME_SEQUENCE[self.frame] if self.is_hurt else self.frame
         if self.dir < 0:
@@ -82,9 +70,8 @@ class Yellow:
         self.vy -= self.gravity
 
         if self.is_hurt:
-            self.hurt_blink_time += 0.01
-            frame_count = 4
-            frame_delay = 0.1
+            frame_count = len(self.HURT_FRAME_SEQUENCE)
+            frame_delay = self.HURT_FRAME_DELAY
         elif self.is_attack:
             frame_count = 6
             frame_delay = 0.06
@@ -100,9 +87,7 @@ class Yellow:
             self.animation_time = 0
 
         if self.is_hurt and self.frame >= frame_count:
-            self.hurt_cycles_remaining -= 1
-            if self.hurt_cycles_remaining == 0:
-                self.is_hurt = False
+            self.is_hurt = False
             self.frame = 0
         elif self.is_attack and self.frame >= 6:
             self.is_attack = False
@@ -119,8 +104,6 @@ class Yellow:
     def hurt(self):
         if not self.is_hurt:
             self.is_hurt = True
-            self.hurt_cycles_remaining = 1
-            self.hurt_blink_time = 0
             self.is_attack = False
             self.speed = 0
             self.frame = 0
