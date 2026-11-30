@@ -35,7 +35,7 @@ TRANSFORM_KEY_COLORS = {
     SDLK_2: 'blue',
     SDLK_3: 'yellow',
 }
-START_STAGE = stage_01
+START_STAGE = stage_01_1
 
 #월드 구성하는 객체들 초기화
 def reset_world():
@@ -458,4 +458,4 @@ def main(show_start=True):
 
 
 if __name__ == '__main__':
-    main()
+    main(show_start=False)
