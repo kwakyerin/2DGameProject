@@ -32,7 +32,7 @@ TRANSFORM_KEY_COLORS = {
     SDLK_2: 'blue',
     SDLK_3: 'yellow',
 }
-START_STAGE = stage_01
+START_STAGE = stage_02_1
 
 #월드 구성하는 객체들 초기화
 def reset_world():
@@ -113,15 +113,21 @@ def start_death_if_out_of_lives():
         game_over = True
         character.die()
 
-def collect_items():
+def get_visible_stage_items():
+    if stage_index == 1 and not are_stage_monsters_defeated():
+        return ()
+    return items.get(stage_index, ())
+
+
+def collect_items(stage_items):
     if is_skill_active():
         return
 
-    for item in items.get(stage_index, [])[:]:
+    for item in stage_items[:]:
         if item.check_collision(character):
             unlocked_colors.add(item.color)
             transform_character(ITEM_CHARACTER_CLASSES[item.color])
-            items[stage_index].remove(item)
+            stage_items.remove(item)
 
 def get_respawn_position():
     platforms = getattr(stage1, 'platforms', None)
@@ -178,7 +184,10 @@ def update_world():
         return
 
     # Use the clear state from the previous frame so the arrow is drawn first.
-    can_advance = stage_index != 0 or is_first_stage_cleared()
+    can_advance = stage_index not in (0, 1, 3) or is_stage_cleared()
+    # Make a newly revealed orb collectible after it has been drawn.
+    previous_stage_index = stage_index
+    stage_items = get_visible_stage_items()
     previous_x = character.x
     previous_y = character.y
     character.update()
@@ -214,7 +223,9 @@ def update_world():
     if character.y + CHARACTER_HALF_HEIGHT < 0:
         respawn_after_fall()
     else:
-        collect_items()
+        if stage_index != previous_stage_index:
+            stage_items = get_visible_stage_items()
+        collect_items(stage_items)
 
     if stage_index == 0:
         stage1.update_leaves()
@@ -275,7 +286,7 @@ def render_world():
     stage1.draw()
     for monster in get_stage_monsters():
         monster.draw()
-    for item in items.get(stage_index, ()):
+    for item in get_visible_stage_items():
         item.draw()
     transformeffect.draw()
     treat_effect.draw()
@@ -290,12 +301,24 @@ def render_world():
         'blue': get_skill_cooldown_progress(bubble_effect),
         'yellow': get_skill_cooldown_progress(fire_effect),
     }, unlocked_colors)
-    ui.draw_next(is_first_stage_cleared())
+    ui.draw_next(is_stage_cleared())
     update_canvas()
 
 
-def is_first_stage_cleared():
-    return stage_index == 0 and all(monster.state == 'dead' for monster in monsters)
+def is_stage_cleared():
+    if stage_index == 3:
+        return 'yellow' in unlocked_colors
+
+    return are_stage_monsters_defeated() and (
+        stage_index != 1 or not items.get(stage_index)
+    )
+
+
+def are_stage_monsters_defeated():
+    stage_monsters = get_stage_monsters()
+    return bool(stage_monsters) and all(
+        monster.state == 'dead' for monster in stage_monsters
+    )
 
 
 def get_stage_monsters():
