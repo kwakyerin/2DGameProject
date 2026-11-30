@@ -6,6 +6,7 @@ from collision import (
     CHARACTER_HALF_WIDTH,
     check_platform_collision,
 )
+from monster_06 import monster_06
 
 class stage_03:
     ASTEROID_MIN_INTERVAL = 5.0
@@ -93,6 +94,11 @@ class stage_03:
                 'collision_offset_x': 0, 'collision_offset_y': -30,
             },
         ]
+        spawn_platform = self.platforms[0]
+        _, _, _, platform_top = self._get_platform_collision_box(spawn_platform)
+        self.monster = monster_06(
+            spawn_platform['x'], platform_top + monster_06.DRAW_HEIGHT / 2 + 5,
+        )
 
     def _get_random_asteroid_interval(self):
         return random.uniform(
@@ -150,6 +156,8 @@ class stage_03:
                 platform['x'], platform['y'],
                 platform['width'], platform['height']
             )
+
+        self.monster.draw()
 
         for asteroid in self.asteroids:
             left, bottom, frame_width, frame_height = self.ASTEROID_FRAMES[
