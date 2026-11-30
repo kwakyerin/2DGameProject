@@ -177,6 +177,8 @@ def update_world():
         character.update()
         return
 
+    # Use the clear state from the previous frame so the arrow is drawn first.
+    can_advance = stage_index != 0 or is_first_stage_cleared()
     previous_x = character.x
     previous_y = character.y
     character.update()
@@ -190,7 +192,7 @@ def update_world():
                 break
 
     if character.x >= SCREEN_WIDTH - SCREEN_EDGE:
-        if stage_index < len(STAGES) - 1:
+        if can_advance and stage_index < len(STAGES) - 1:
             stage_index += 1
             stage1 = STAGES[stage_index]()
             character.x = SCREEN_EDGE
@@ -288,10 +290,12 @@ def render_world():
         'blue': get_skill_cooldown_progress(bubble_effect),
         'yellow': get_skill_cooldown_progress(fire_effect),
     }, unlocked_colors)
-    ui.draw_next(
-        stage_index == 0 and all(monster.state == 'dead' for monster in monsters)
-    )
+    ui.draw_next(is_first_stage_cleared())
     update_canvas()
+
+
+def is_first_stage_cleared():
+    return stage_index == 0 and all(monster.state == 'dead' for monster in monsters)
 
 
 def get_stage_monsters():
