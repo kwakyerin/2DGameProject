@@ -157,8 +157,7 @@ class stage_03:
                 platform['width'], platform['height']
             )
 
-        self.monster.draw()
-
+    def draw_hazards(self):
         for asteroid in self.asteroids:
             left, bottom, frame_width, frame_height = self.ASTEROID_FRAMES[
                 asteroid['frame_index']

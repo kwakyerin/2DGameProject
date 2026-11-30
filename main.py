@@ -309,7 +309,7 @@ def update_world():
     treat_effect.update(character.x, character.y)
     fire_effect.update(character.x, character.y)
     fire_attack_effect.update()
-    if stage_index in (0, 1, 2, 3):
+    if stage_index in (0, 1, 2, 3, 4):
         for projectile in fire_attack_effect.projectiles[:]:
             frame = FireAttackEffect.FRAME_RECTS[projectile['frame']]
             projectile_width = frame[2] * FireAttackEffect.DRAW_SCALE
@@ -332,6 +332,8 @@ def render_world():
     stage1.draw()
     for monster in get_stage_monsters():
         monster.draw()
+    if stage_index == 4:
+        stage1.draw_hazards()
     for item in get_visible_stage_items():
         item.draw()
     transformeffect.draw()
@@ -380,6 +382,8 @@ def get_stage_monsters():
         return cloud_monsters
     if stage_index == 3:
         return stage_02_1_monsters
+    if stage_index == 4:
+        return (stage1.monster,)
     return ()
 
 #캐릭터를 바꿀 때 현재 플레이 상태 유지
