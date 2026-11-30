@@ -25,7 +25,6 @@ SCREEN_HEIGHT = 650
 SCREEN_EDGE = 25
 RESPAWN_EDGE_PADDING = 10
 AUTO_RESPAWN_AFTER_DEATH = False
-TRANSFORM_COOLDOWN = 5.0
 STAGES = (stage_01, stage_01_1, stage_02, stage_02_1, stage_03, eventmap, bossmap)
 ARROW_GATED_STAGES = (0, 1, 2, 3)
 ITEM_CHARACTER_CLASSES = {
@@ -47,13 +46,10 @@ def reset_world():
     global ui
     global stage1,stage_index,monsters,centipedes,items,attack_hit
     global cloud_monsters, stage_02_1_monsters
-    global earliest_stage_index
     global unlocked_colors
-    global transform_cooldown_until
 
     running=True
     stage_index=STAGES.index(START_STAGE)
-    earliest_stage_index = 0
     stage1=STAGES[stage_index]()
     character=Pink()
     monsters = [
@@ -77,7 +73,6 @@ def reset_world():
     }
     unlocked_colors = {'pink'}
     attack_hit=False
-    transform_cooldown_until=0
     transformeffect=transform_effect(character.x,character.y)
     treat_effect=Effect()
     fire_effect=FireEffect()
@@ -107,12 +102,8 @@ def is_skill_active():
         or bool(fire_attack_effect.projectiles)
     )
 
-def can_transform_color(color, now):
-    return (
-        color in unlocked_colors
-        and now >= transform_cooldown_until
-        and not is_skill_active()
-    )
+def can_transform_color(color):
+    return color in unlocked_colors and not is_skill_active()
 
 def get_skill_cooldown_progress(effect):
     if not effect.is_active:
@@ -199,7 +190,6 @@ def place_character_at_respawn():
 #게임 상태 업데이트
 def update_world():
     global stage1,stage_index,attack_hit
-    global earliest_stage_index
 
     if character.is_dead:
         character.update()
@@ -240,22 +230,14 @@ def update_world():
         if can_advance and stage_index < len(STAGES) - 1:
             stage_index += 1
             stage1 = STAGES[stage_index]()
-            if previous_stage_index in ARROW_GATED_STAGES:
-                earliest_stage_index = stage_index
             character.x = SCREEN_EDGE
             previous_x = character.x
         else:
             character.x = SCREEN_WIDTH - SCREEN_EDGE
             previous_x = character.x
     elif character.x <= SCREEN_EDGE:
-        if stage_index > earliest_stage_index:
-            stage_index -= 1
-            stage1 = STAGES[stage_index]()
-            character.x = SCREEN_WIDTH - SCREEN_EDGE
-            previous_x = character.x
-        else:
-            character.x = SCREEN_EDGE
-            previous_x = character.x
+        character.x = SCREEN_EDGE
+        previous_x = character.x
 
     if previous_stage_index == 2 and stage_index != 2:
         for cloud in cloud_monsters:
@@ -425,7 +407,7 @@ def transform_character(character_class):
 
 #컨트롤 관리
 def handle_events():
-    global running, character, attack_hit, transform_cooldown_until
+    global running, character, attack_hit
 
     event_list = get_events()
 
@@ -466,11 +448,9 @@ def handle_events():
             elif event.key==SDLK_w:
                 character.jump()
             elif event.key in TRANSFORM_KEY_COLORS:
-                now = get_time()
                 color = TRANSFORM_KEY_COLORS[event.key]
-                if can_transform_color(color, now):
+                if can_transform_color(color):
                     transform_character(ITEM_CHARACTER_CLASSES[color])
-                    transform_cooldown_until = now + TRANSFORM_COOLDOWN
             elif event.key==SDLK_k:
                 if not is_raining():
                     if isinstance(character, Yellow):

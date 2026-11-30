@@ -11,7 +11,10 @@ class bossmap:
         self.right = 1100
         self.bottom = 0
         self.top = 40
-        self.boss = Boss(self.right - 300, self.top + Boss.DRAW_HEIGHT / 2 + 12)
+        self.boss = Boss(
+            self.right - Boss.ARENA_EDGE_MARGIN,
+            self.top + Boss.DRAW_HEIGHT / 2 + 12,
+        )
         
         pass
 

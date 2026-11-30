@@ -94,10 +94,11 @@ class stage_03:
                 'collision_offset_x': 0, 'collision_offset_y': -30,
             },
         ]
-        spawn_platform = self.platforms[0]
+        spawn_platform = self.platforms[1]
         _, _, _, platform_top = self._get_platform_collision_box(spawn_platform)
         self.monster = monster_06(
-            spawn_platform['x'], platform_top + monster_06.DRAW_HEIGHT / 2 + 5,
+            1100 - monster_06.DRAW_WIDTH / 2,
+            platform_top + monster_06.DRAW_HEIGHT / 2 + 5,
         )
 
     def _get_random_asteroid_interval(self):

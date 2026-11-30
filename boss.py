@@ -1,10 +1,14 @@
 from math import pi
+from random import choice
 
-from pico2d import get_time, load_image
+from pico2d import draw_rectangle, get_time, load_image
 from collision import CHARACTER_HALF_HEIGHT
 
 
 class Boss:
+    MAX_HEALTH = 10
+    INTRO_IDLE_DURATION = 3.0
+    DRAW_SCALE = 1.0
     SHEET_HEIGHT = 724
     IDLE_FRAME_TOP = 108
     IDLE_FRAME_SPLIT = 458
@@ -24,13 +28,15 @@ class Boss:
     RUN_BODY_X = (178, 560, 960, 1370, 1735, 2060)
     RUN_BODY_Y = 298
     DASH_SPEED = 1200
-    DASH_COOLDOWN = 1.4
+    DASH_WARNING_DURATION = 0.60
+    DASH_WARNING_Y = 325
+    DASH_RECOVERY_DURATION = 3.0
     ATTACK_BANDS = ((88, 584, (4, 361, 725, 1087, 1458, 1812, 2172)),)
     ATTACK_BODY_X = (196, 558, 914, 1272, 1639, 2000)
     ATTACK_BODY_Y = 306
     ATTACK_FRAME_DURATION = 0.12
     ATTACK_DURATION = len(ATTACK_BODY_X) * ATTACK_FRAME_DURATION
-    ATTACK_DELAY = 0.30
+    ATTACK_RECOVERY_DURATION = 1.65
     HURT_FRAME_EDGES = (14, 286, 545, 818, 1094, 1365, 1628, 1898, 2168)
     HURT_BANDS = (
         (168, 478, HURT_FRAME_EDGES),
@@ -39,9 +45,17 @@ class Boss:
     HURT_FRAME_DURATION = 0.08
     HURT_FRAME_COUNT = len(HURT_FRAME_EDGES) - 1
     HURT_DURATION = HURT_FRAME_COUNT * HURT_FRAME_DURATION
-    HIT_HALF_WIDTH = 80
-    HIT_BELOW_CENTER = 180
-    HIT_ABOVE_CENTER = 55
+    HURT_RECOVERY_DELAY = 0.45
+    DEATH_FRAME_EDGES = (0, 310, 581, 851, 1131, 1405, 1674, 1948, 2172)
+    DEATH_BANDS = (
+        (126, 455, DEATH_FRAME_EDGES),
+        (455, 570, (0, 294, 581, 851, 1128, 1405, 1675, 1948, 2172)),
+    )
+    DEATH_FRAME_DURATION = 0.12
+    DEATH_DURATION = (len(DEATH_FRAME_EDGES) - 1) * DEATH_FRAME_DURATION
+    HIT_HALF_WIDTH = round(89 * DRAW_SCALE)
+    HIT_BELOW_CENTER = round(200 * DRAW_SCALE)
+    HIT_ABOVE_CENTER = round(61 * DRAW_SCALE)
     MELEE_REACH = 45
     FIRE_RELEASE_FRAME = 3
     ATTACK_MOUTH_X = 1248
@@ -53,7 +67,6 @@ class Boss:
     FIRE_FRAME_BOTTOM = 536
     FIRE_DRAW_SCALE = 0.56
     FIRE_SPEED = 1150
-    DRAW_SCALE = 0.90
     # The widest Idle flame extends 147 source pixels from the frame center.
     ARENA_EDGE_MARGIN = round(147 * DRAW_SCALE)
     DRAW_HEIGHT = round((IDLE_FRAME_BOTTOM - IDLE_FRAME_TOP) * DRAW_SCALE)
@@ -62,18 +75,21 @@ class Boss:
         self.x = x
         self.y = y
         self.state = 'idle'
+        self.health = self.MAX_HEALTH
         self.direction = -1
         self.idle_image = load_image('Boss/Idle.png')
         self.run_image = load_image('Boss/Run.png')
         self.attack_image = load_image('Boss/Attack.png')
         self.hurt_image = load_image('Boss/Hurt.png')
+        self.death_image = load_image('Boss/Die.png')
         self.fire_image = load_image('Boss/Fire.png')
         self.animation_started_at = get_time()
-        self.next_dash_at = self.animation_started_at + self.DASH_COOLDOWN
+        self.intro_ends_at = self.animation_started_at + self.INTRO_IDLE_DURATION
+        self.next_action_at = self.intro_ends_at
         self.dash_start_x = x
         self.dash_end_x = x
         self.dash_duration = 0.0
-        self.attack_at = None
+        self.dash_warning_center_x = x
         self.fire_release_at = None
         self.fire = None
 
@@ -86,29 +102,35 @@ class Boss:
     def hit_by(self, character):
         distance_x = self.x - character.x
         if (
-            distance_x * character.dir <= 0
+            self.health == 0
+            or distance_x * character.dir <= 0
             or abs(distance_x) > self.HIT_HALF_WIDTH + self.MELEE_REACH
             or not self._overlaps_hit_height(character.y, CHARACTER_HALF_HEIGHT)
         ):
             return False
 
-        self._start_hurt()
+        self._take_hit()
         return True
 
     def hit_by_fire_attack(self, x, y, projectile_width, projectile_height):
         if (
-            abs(self.x - x) > self.HIT_HALF_WIDTH + projectile_width / 2
+            self.health == 0
+            or abs(self.x - x) > self.HIT_HALF_WIDTH + projectile_width / 2
             or not self._overlaps_hit_height(y, projectile_height / 2)
         ):
             return False
 
-        self._start_hurt()
+        self._take_hit()
         return True
 
-    def _start_hurt(self):
-        self.state = 'hurt'
-        self.animation_started_at = get_time()
-        self.attack_at = None
+    def _take_hit(self):
+        self.health -= 1
+        now = get_time()
+        if self.health > 0 and now < self.intro_ends_at:
+            return
+
+        self.state = 'death' if self.health == 0 else 'hurt'
+        self.animation_started_at = now
         self.fire_release_at = None
 
     def update(self, character, stage):
@@ -116,14 +138,26 @@ class Boss:
         if self.fire is not None and now >= self.fire['ends_at']:
             self.fire = None
 
+        if self.health == 0:
+            if self.state == 'death' and now >= self.animation_started_at + self.DEATH_DURATION:
+                self.state = 'dead'
+            return
+
         if self.state == 'hurt':
             if now >= self.animation_started_at + self.HURT_DURATION:
                 self.state = 'idle'
                 self.animation_started_at = now
+                self.next_action_at = max(self.next_action_at, now + self.HURT_RECOVERY_DELAY)
             return
 
         if self.state == 'attack':
             self._update_attack(now, stage.left, stage.right)
+            return
+
+        if self.state == 'dash_warning':
+            if now >= self.animation_started_at + self.DASH_WARNING_DURATION:
+                self.state = 'dash'
+                self.animation_started_at = now
             return
 
         if self.state == 'dash':
@@ -132,44 +166,37 @@ class Boss:
                 self.state = 'idle'
                 self.direction = -self.direction
                 self.animation_started_at = now
-                self.attack_at = now + self.ATTACK_DELAY
-                self.next_dash_at = now + self.DASH_COOLDOWN
+                self.next_action_at = now + self.DASH_RECOVERY_DURATION
             else:
                 elapsed = now - self.animation_started_at
                 self.x = self.dash_start_x + self.direction * self.DASH_SPEED * elapsed
             return
 
-        if self.attack_at is not None:
-            if now >= self.attack_at:
-                self.state = 'attack'
-                self.animation_started_at = now
-                self.fire_release_at = now + self.FIRE_RELEASE_FRAME * self.ATTACK_FRAME_DURATION
-                self.attack_at = None
+        if now < self.next_action_at:
             return
 
-        if now < self.next_dash_at:
-            return
-
-        left_end = stage.left + self.ARENA_EDGE_MARGIN
-        right_end = stage.right - self.ARENA_EDGE_MARGIN
+        left_end = stage.left
+        right_end = stage.right
         if left_end >= right_end:
             return
 
         if self.x <= left_end:
-            direction = 1
+            self.direction = 1
         elif self.x >= right_end:
-            direction = -1
-        elif character.x == self.x:
-            return
-        else:
-            direction = -1 if character.x < self.x else 1
+            self.direction = -1
+        elif character.x != self.x:
+            self.direction = -1 if character.x < self.x else 1
 
-        self.state = 'dash'
-        self.direction = direction
+        self.state = choice(('dash_warning', 'attack'))
         self.animation_started_at = now
+        if self.state == 'attack':
+            self.fire_release_at = now + self.FIRE_RELEASE_FRAME * self.ATTACK_FRAME_DURATION
+            return
+
         self.dash_start_x = self.x
-        self.dash_end_x = left_end if direction < 0 else right_end
+        self.dash_end_x = left_end if self.direction < 0 else right_end
         self.dash_duration = abs(self.dash_end_x - self.dash_start_x) / self.DASH_SPEED
+        self.dash_warning_center_x = (left_end + right_end) / 2
 
     def _update_attack(self, now, arena_left, arena_right):
         release_at = self.fire_release_at
@@ -191,9 +218,14 @@ class Boss:
         if now >= self.animation_started_at + self.ATTACK_DURATION:
             self.state = 'idle'
             self.animation_started_at = now
+            self.next_action_at = now + self.ATTACK_RECOVERY_DURATION
 
     def draw(self):
         now = get_time()
+        if self.state == 'dead':
+            self._draw_fire(now)
+            return
+
         elapsed = now - self.animation_started_at
         if self.state == 'dash':
             frame_count = len(self.RUN_BODY_X)
@@ -209,12 +241,18 @@ class Boss:
                 self.attack_image, frame, self.ATTACK_BANDS,
                 self.ATTACK_BODY_X[frame], self.ATTACK_BODY_Y, self.direction > 0,
             )
-        elif self.state == 'hurt':
-            frame = min(int(elapsed / self.HURT_FRAME_DURATION), self.HURT_FRAME_COUNT - 1)
-            left, right = self.HURT_FRAME_EDGES[frame:frame + 2]
+        elif self.state in ('hurt', 'death'):
+            if self.state == 'death':
+                image, edges, bands = self.death_image, self.DEATH_FRAME_EDGES, self.DEATH_BANDS
+                frame_duration = self.DEATH_FRAME_DURATION
+            else:
+                image, edges, bands = self.hurt_image, self.HURT_FRAME_EDGES, self.HURT_BANDS
+                frame_duration = self.HURT_FRAME_DURATION
+            frame = min(int(elapsed / frame_duration), len(edges) - 2)
+            left, right = edges[frame:frame + 2]
             center_y = (self.IDLE_FRAME_TOP + self.IDLE_FRAME_BOTTOM) / 2
             self._draw_pose(
-                self.hurt_image, frame, self.HURT_BANDS,
+                image, frame, bands,
                 (left + right) / 2, center_y, self.direction > 0,
             )
         else:
@@ -225,6 +263,22 @@ class Boss:
             self._draw_pose(self.idle_image, frame, self.IDLE_BANDS, center_x, center_y, self.direction > 0)
 
         self._draw_fire(now)
+        if self.state == 'dash_warning' and elapsed < self.DASH_WARNING_DURATION:
+            self._draw_dash_warning(elapsed)
+
+    def _draw_dash_warning(self, elapsed):
+        alpha = 225 if int(elapsed / 0.12) % 2 == 0 else 110
+        y = self.DASH_WARNING_Y
+        tail_x = self.dash_warning_center_x - self.direction * 48
+        head_x = self.dash_warning_center_x + self.direction * 12
+        left, right = sorted((tail_x, head_x))
+        draw_rectangle(left, y - 7, right, y + 7, 245, 45, 55, alpha, True)
+
+        for row in range(-8, 9):
+            tip_x = head_x + self.direction * (36 - abs(row) * 4)
+            left, right = sorted((head_x, tip_x))
+            row_y = y + row * 4
+            draw_rectangle(left, row_y - 2, right, row_y + 2, 245, 45, 55, alpha, True)
 
     def _draw_fire(self, now):
         fire = self.fire
