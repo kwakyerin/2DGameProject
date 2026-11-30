@@ -2,7 +2,7 @@ from math import pi
 from random import choice
 
 from pico2d import draw_rectangle, get_time, load_image
-from collision import CHARACTER_HALF_HEIGHT
+from collision import CHARACTER_HALF_HEIGHT, CHARACTER_HALF_WIDTH
 
 
 class Boss:
@@ -84,11 +84,15 @@ class Boss:
         self.death_image = load_image('Boss/Die.png')
         self.fire_image = load_image('Boss/Fire.png')
         self.animation_started_at = get_time()
+        self.updated_at = self.animation_started_at
+        self.previous_update_at = self.updated_at
         self.intro_ends_at = self.animation_started_at + self.INTRO_IDLE_DURATION
         self.next_action_at = self.intro_ends_at
         self.dash_start_x = x
         self.dash_end_x = x
         self.dash_duration = 0.0
+        self.previous_dash_x = None
+        self.dash_hit = False
         self.dash_warning_center_x = x
         self.fire_release_at = None
         self.fire = None
@@ -135,7 +139,9 @@ class Boss:
 
     def update(self, character, stage):
         now = get_time()
-        if self.fire is not None and now >= self.fire['ends_at']:
+        self.previous_update_at, self.updated_at = self.updated_at, now
+        self.previous_dash_x = None
+        if self.fire is not None and self.previous_update_at >= self.fire['ends_at']:
             self.fire = None
 
         if self.health == 0:
@@ -158,9 +164,12 @@ class Boss:
             if now >= self.animation_started_at + self.DASH_WARNING_DURATION:
                 self.state = 'dash'
                 self.animation_started_at = now
+                self.previous_dash_x = self.x
+                self.dash_hit = False
             return
 
         if self.state == 'dash':
+            self.previous_dash_x = self.x
             if now >= self.animation_started_at + self.dash_duration:
                 self.x = self.dash_end_x
                 self.state = 'idle'
@@ -212,6 +221,7 @@ class Boss:
                 'direction': self.direction,
                 'launched_at': release_at,
                 'ends_at': release_at + flight_duration,
+                'hit_character': False,
             }
             self.fire_release_at = None
 
@@ -219,6 +229,35 @@ class Boss:
             self.state = 'idle'
             self.animation_started_at = now
             self.next_action_at = now + self.ATTACK_RECOVERY_DURATION
+
+    def attacks_hit(self, character, previous_x):
+        if (
+            self.previous_dash_x is not None
+            and not self.dash_hit
+            and self._overlaps_hit_height(character.y, CHARACTER_HALF_HEIGHT)
+        ):
+            previous_offset = self.previous_dash_x - previous_x
+            offset = self.x - character.x
+            reach = self.HIT_HALF_WIDTH + CHARACTER_HALF_WIDTH
+            if min(previous_offset, offset) <= reach and max(previous_offset, offset) >= -reach:
+                self.dash_hit = True
+                return True
+
+        fire = self.fire
+        if fire is None or fire['hit_character']:
+            return False
+
+        _, _, _, old_width, old_height, old_x = self._fire_pose(fire, self.previous_update_at)
+        _, _, _, width, height, x = self._fire_pose(fire, self.updated_at)
+        if abs(fire['y'] - character.y) > max(old_width, width) / 2 + CHARACTER_HALF_HEIGHT:
+            return False
+
+        left = min(old_x - old_height / 2 - previous_x, x - height / 2 - character.x)
+        right = max(old_x + old_height / 2 - previous_x, x + height / 2 - character.x)
+        if left <= CHARACTER_HALF_WIDTH and right >= -CHARACTER_HALF_WIDTH:
+            fire['hit_character'] = True
+            return True
+        return False
 
     def draw(self):
         now = get_time()
@@ -285,7 +324,15 @@ class Boss:
         if fire is None or now >= fire['ends_at']:
             return
 
-        age = now - fire['launched_at']
+        left, top, right, draw_width, draw_height, x = self._fire_pose(fire, now)
+        self.fire_image.clip_composite_draw(
+            left, self.SHEET_HEIGHT - self.FIRE_FRAME_BOTTOM,
+            right - left, self.FIRE_FRAME_BOTTOM - top,
+            -fire['direction'] * pi / 2, '', x, fire['y'], draw_width, draw_height,
+        )
+
+    def _fire_pose(self, fire, now):
+        age = max(0, min(now, fire['ends_at']) - fire['launched_at'])
         duration = fire['ends_at'] - fire['launched_at']
         frame_count = len(self.FIRE_FRAMES)
         frame = min(int(age / duration * frame_count), frame_count - 1)
@@ -296,10 +343,7 @@ class Boss:
         draw_height = round(height * self.FIRE_DRAW_SCALE)
         direction = fire['direction']
         x = fire['x'] + direction * (self.FIRE_SPEED * age + draw_height / 2)
-        self.fire_image.clip_composite_draw(
-            left, self.SHEET_HEIGHT - self.FIRE_FRAME_BOTTOM, width, height,
-            -direction * pi / 2, '', x, fire['y'], draw_width, draw_height,
-        )
+        return left, top, right, draw_width, draw_height, x
 
     def _draw_pose(self, image, frame, bands, center_x, center_y, flip):
         for top, bottom, edges in bands:

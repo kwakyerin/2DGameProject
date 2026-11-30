@@ -230,6 +230,7 @@ def update_world():
         if can_advance and stage_index < len(STAGES) - 1:
             stage_index += 1
             stage1 = STAGES[stage_index]()
+            ui.next_visible_since = None
             character.x = SCREEN_EDGE
             previous_x = character.x
         else:
@@ -287,6 +288,13 @@ def update_world():
         for monster in stage_02_1_monsters:
             if monster.dash_hits(character) and not bubble_effect.is_active:
                 character.hurt()
+    elif (
+        isinstance(stage1, bossmap)
+        and not bubble_effect.is_active
+        and not character.is_hurt
+        and stage1.boss.attacks_hit(character, previous_x)
+    ):
+        damage_character()
     ui.update(character.is_hurt)
     start_death_if_out_of_lives()
 
@@ -338,9 +346,11 @@ def render_world():
         'blue': get_skill_cooldown_progress(bubble_effect),
         'yellow': get_skill_cooldown_progress(fire_effect),
     }, unlocked_colors)
-    stage_cleared = is_stage_cleared()
-    arrow_base_y = stage1.get_exit_platform_top() if stage_cleared and stage_index == 2 else 0
-    ui.draw_next(stage_cleared, base_y=arrow_base_y)
+    arrow_visible = isinstance(stage1, eventmap) or (
+        stage_index < len(STAGES) - 1 and are_stage_monsters_defeated()
+    )
+    arrow_base_y = stage1.get_exit_platform_top() if arrow_visible and stage_index == 2 else 0
+    ui.draw_next(arrow_visible, base_y=arrow_base_y)
     update_canvas()
 
 
