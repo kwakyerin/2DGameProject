@@ -38,7 +38,7 @@ TRANSFORM_KEY_COLORS = {
     SDLK_2: 'blue',
     SDLK_3: 'yellow',
 }
-START_STAGE = stage_03
+START_STAGE = bossmap
 
 #월드 구성하는 객체들 초기화
 def reset_world():
@@ -176,10 +176,14 @@ def get_respawn_position():
 
     raise RuntimeError('Current stage has no respawn platform')
 
-def respawn_after_fall():
+def damage_character():
     character.hurt()
     ui.lose_heart()
     ui.was_hurt = character.is_hurt
+
+
+def respawn_after_fall():
+    damage_character()
     place_character_at_respawn()
 
 
@@ -224,6 +228,8 @@ def update_world():
     active_monsters = get_stage_monsters()
     for monster in active_monsters:
         monster.update(character, stage1)
+    if stage_index == 4 and stage1.monster.apply_black_hole(character, bubble_effect.is_active):
+        damage_character()
     if character.is_attack and not attack_hit:
         for monster in active_monsters:
             if monster.hit_by(character):

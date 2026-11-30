@@ -1,4 +1,5 @@
 from pico2d import load_image
+from boss import Boss
 from collision import check_collision
 
 class bossmap:
@@ -10,12 +11,14 @@ class bossmap:
         self.right = 1100
         self.bottom = 0
         self.top = 40
+        self.boss = Boss(self.right - 300, self.top + Boss.DRAW_HEIGHT / 2 + 12)
         
         pass
 
     def draw(self):
         self.background.draw(550, 325, 1100, 650)
         self.image.draw(550,10,1200,300)
+        self.boss.draw()
 
         pass
 

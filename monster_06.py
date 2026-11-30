@@ -1,3 +1,6 @@
+from math import cos, hypot, sin, tau
+from random import choice, uniform
+
 from pico2d import get_time, load_image
 
 
@@ -25,14 +28,21 @@ class monster_06:
     ATTACK_FRAME_DURATION = 0.12
     ATTACK_DURATION = len(ATTACK_FRAMES) * ATTACK_FRAME_DURATION
     ATTACK_INTERVAL = 1.6
+    ATTACK_RECOVERY_DURATION = 1.0
     BLACK_HOLE_RELEASE_DELAY = 3 * ATTACK_FRAME_DURATION
-    BLACK_HOLE_OFFSET = 2 * TILE_SIZE
+    BLACK_HOLE_OFFSET_RANGE = (2 * TILE_SIZE, 6 * TILE_SIZE)
+    BLACK_HOLE_PULL_RADIUS = 175
+    BLACK_HOLE_MAX_PULL = 5.0
+    BLACK_HOLE_KNOCKBACK_X = 69
+    BLACK_HOLE_KNOCKBACK_VY = 9
     BLACK_HOLE_FRAME_LEFTS = (17, 283, 554, 822, 1093, 1366, 1636, 1908)
     BLACK_HOLE_FRAME_BOTTOM = 218
     BLACK_HOLE_FRAME_WIDTH = 264
     BLACK_HOLE_FRAME_HEIGHT = 276
+    BLACK_HOLE_DRAW_SCALE = 1.35
     BLACK_HOLE_FRAME_DURATION = 0.12
-    BLACK_HOLE_DURATION = len(BLACK_HOLE_FRAME_LEFTS) * BLACK_HOLE_FRAME_DURATION
+    BLACK_HOLE_DURATION = 6.0
+    BLACK_HOLE_ROTATION_SPEED = tau
     DRAW_WIDTH = 102
     DRAW_HEIGHT = 120
     DRAW_SCALE = DRAW_WIDTH / IDLE_FRAME_WIDTH
@@ -51,14 +61,14 @@ class monster_06:
         self.animation_started_at = get_time()
         self.next_attack_at = self.animation_started_at
         self.attack_direction = 1
-        self.black_hole_release_at = None
+        self.pending_black_hole = None
         self.black_hole = None
 
     def _take_hit(self):
         self.health -= 1
         self.state = 'death' if self.health == 0 else 'hurt'
         self.animation_started_at = get_time()
-        self.black_hole_release_at = None
+        self.pending_black_hole = None
 
     def hit_by(self, character):
         distance_x = self.x - character.x
@@ -89,15 +99,20 @@ class monster_06:
         self._update_black_hole(now)
         if self.state == 'death' and now >= self.animation_started_at + self.DEATH_DURATION:
             self.state = 'dead'
-        elif (
+        elif self.state == 'attack' and now >= self.animation_started_at + self.ATTACK_DURATION:
+            self.state = 'recovery'
+            self.animation_started_at += self.ATTACK_DURATION
+
+        if (
             self.state == 'hurt' and now >= self.animation_started_at + self.HURT_DURATION
         ) or (
-            self.state == 'attack' and now >= self.animation_started_at + self.ATTACK_DURATION
+            self.state == 'recovery'
+            and now >= self.animation_started_at + self.ATTACK_RECOVERY_DURATION
         ):
             self.state = 'idle'
             self.animation_started_at = now
 
-        if self.state == 'idle' and now >= self.next_attack_at:
+        if self.state == 'idle' and self.black_hole is None and now >= self.next_attack_at:
             distance_x = character.x - self.x
             if (
                 abs(distance_x) <= self.ATTACK_RANGE_X
@@ -106,23 +121,79 @@ class monster_06:
                 self.state = 'attack'
                 self.animation_started_at = now
                 self.next_attack_at = now + self.ATTACK_INTERVAL
-                self.attack_direction = -1 if distance_x < 0 else 1
-                self.black_hole_release_at = now + self.BLACK_HOLE_RELEASE_DELAY
+                self.attack_direction = choice((-1, 1))
+                self.pending_black_hole = {
+                    'orbit_offset': self.attack_direction * uniform(*self.BLACK_HOLE_OFFSET_RANGE),
+                    'released_at': now + self.BLACK_HOLE_RELEASE_DELAY,
+                    'hit_character': False,
+                }
 
     def _update_black_hole(self, now):
-        release_at = self.black_hole_release_at
-        if release_at is not None and now >= release_at:
-            self.black_hole = (
-                self.x + self.attack_direction * self.BLACK_HOLE_OFFSET,
-                self.y,
-                release_at,
-            )
-            self.black_hole_release_at = None
+        pending = self.pending_black_hole
+        if pending is not None and now >= pending['released_at']:
+            self.black_hole = pending
+            self.pending_black_hole = None
 
-        if self.black_hole is not None:
-            _, _, released_at = self.black_hole
-            if now >= released_at + self.BLACK_HOLE_DURATION:
-                self.black_hole = None
+        if (
+            self.black_hole is not None
+            and now >= self.black_hole['released_at'] + self.BLACK_HOLE_DURATION
+        ):
+            self.black_hole = None
+
+    def _black_hole_position(self, offset, age):
+        angle = tau * age / self.BLACK_HOLE_DURATION
+        return self.x + offset * cos(angle), self.y - offset * sin(angle)
+
+    def apply_black_hole(self, character, is_invincible=False):
+        black_hole = self.black_hole
+        if black_hole is None or is_invincible:
+            return False
+
+        age = get_time() - black_hole['released_at']
+        if age >= self.BLACK_HOLE_DURATION:
+            return False
+
+        hole_x, hole_y = self._black_hole_position(black_hole['orbit_offset'], age)
+        dx = hole_x - character.x
+        dy = hole_y - character.y
+        distance = hypot(dx, dy)
+
+        hole_radius_x = round(self.BLACK_HOLE_FRAME_WIDTH * self.BLACK_HOLE_DRAW_SCALE) / 2
+        hole_radius_y = round(self.BLACK_HOLE_FRAME_HEIGHT * self.BLACK_HOLE_DRAW_SCALE) / 2
+        character_left = character.x - 25
+        character_right = character.x + 25
+        character_bottom = character.y - 35
+        character_top = character.y + 35
+        nearest_x = min(max(hole_x, character_left), character_right)
+        nearest_y = min(max(hole_y, character_bottom), character_top)
+        ellipse_dx = (nearest_x - hole_x) / hole_radius_x
+        ellipse_dy = (nearest_y - hole_y) / hole_radius_y
+        touches_black_hole = ellipse_dx * ellipse_dx + ellipse_dy * ellipse_dy <= 1
+        if not touches_black_hole and distance >= self.BLACK_HOLE_PULL_RADIUS:
+            return False
+
+        if touches_black_hole:
+            character.x = hole_x
+            character.y = hole_y
+            character.speed = 0
+            character.vy = 0
+            character.on_ground = False
+            character.is_attack = False
+
+        if (
+            touches_black_hole
+            and not black_hole['hit_character']
+            and not character.is_hurt
+        ):
+            black_hole['hit_character'] = True
+            return True
+
+        if distance > 0:
+            pull = self.BLACK_HOLE_MAX_PULL * (1 - distance / self.BLACK_HOLE_PULL_RADIUS)
+            character.x += dx / distance * pull
+            if not character.on_ground:
+                character.y += dy / distance * pull
+        return False
 
     def draw(self):
         now = get_time()
@@ -140,8 +211,8 @@ class monster_06:
             )
             return
 
-        if self.state == 'attack':
-            self._draw_attack(elapsed)
+        if self.state in ('attack', 'recovery'):
+            self._draw_attack(elapsed if self.state == 'attack' else self.ATTACK_DURATION)
             return
 
         if self.state == 'death':
@@ -170,17 +241,18 @@ class monster_06:
         )
 
     def _draw_black_hole(self, now):
-        if self.black_hole is None:
+        black_hole = self.black_hole
+        if black_hole is None or now >= black_hole['released_at'] + self.BLACK_HOLE_DURATION:
             return
 
-        x, y, released_at = self.black_hole
-        if now >= released_at + self.BLACK_HOLE_DURATION:
-            return
-
-        frame = int((now - released_at) / self.BLACK_HOLE_FRAME_DURATION)
-        self.black_hole_image.clip_draw(
+        age = now - black_hole['released_at']
+        frame = int(age / self.BLACK_HOLE_FRAME_DURATION) % len(self.BLACK_HOLE_FRAME_LEFTS)
+        angle = -age * self.BLACK_HOLE_ROTATION_SPEED
+        x, y = self._black_hole_position(black_hole['orbit_offset'], age)
+        self.black_hole_image.clip_composite_draw(
             self.BLACK_HOLE_FRAME_LEFTS[frame], self.BLACK_HOLE_FRAME_BOTTOM,
             self.BLACK_HOLE_FRAME_WIDTH, self.BLACK_HOLE_FRAME_HEIGHT,
-            x, y, round(self.BLACK_HOLE_FRAME_WIDTH * self.DRAW_SCALE),
-            round(self.BLACK_HOLE_FRAME_HEIGHT * self.DRAW_SCALE),
+            angle, '', x, y,
+            round(self.BLACK_HOLE_FRAME_WIDTH * self.BLACK_HOLE_DRAW_SCALE),
+            round(self.BLACK_HOLE_FRAME_HEIGHT * self.BLACK_HOLE_DRAW_SCALE),
         )
