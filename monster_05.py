@@ -1,4 +1,5 @@
 from pico2d import get_time, load_image
+from collision import CHARACTER_HALF_HEIGHT, CHARACTER_HALF_WIDTH
 
 
 class monster_05:
@@ -23,6 +24,19 @@ class monster_05:
     }
     DEATH_FRAME_LEFTS = (34, 296, 556, 803, 1062, 1320, 1587)
     DEATH_FRAME_DURATION = 0.12
+    TILE_SIZE = 50
+    ATTACK_RANGE_X = 20 * TILE_SIZE
+    ATTACK_RANGE_Y = TILE_SIZE
+    ATTACK_FRAME_WIDTH = 256
+    ATTACK_FRAME_BOTTOM = 20
+    ATTACK_FRAME_HEIGHT = 120
+    ATTACK_BODY_X = (129, 151, 189, 219, 191, 152)
+    ATTACK_FRAME_DURATION = 0.12
+    ATTACK_WINDUP = 2 * ATTACK_FRAME_DURATION
+    ATTACK_DASH_DURATION = 3 * ATTACK_FRAME_DURATION
+    ATTACK_INTERVAL = 1.6
+    DASH_HALF_WIDTH = 28
+    DASH_HALF_HEIGHT = 20
     DRAW_WIDTH = 110
     DRAW_SCALE = DRAW_WIDTH / IDLE_FRAME_WIDTH
     DRAW_HEIGHT = round(IDLE_FRAME_HEIGHT * DRAW_SCALE)
@@ -35,12 +49,19 @@ class monster_05:
         self.idle_image = load_image('Monster_05/Idle.png')
         self.hurt_image = load_image('Monster_05/Hurt.png')
         self.death_image = load_image('Monster_05/Die.png')
+        self.attack_image = load_image('Monster_05/Attack.png')
         self.animation_started_at = get_time()
+        self.next_attack_at = self.animation_started_at
+        self.attack_direction = 1
+        self.dash_progress = 0
+        self.dash_start = None
+        self.dash_hit = False
 
     def _take_hit(self):
         self.health -= 1
         self.state = 'death' if self.health == 0 else 'hurt'
         self.animation_started_at = get_time()
+        self.dash_start = None
 
     def hit_by(self, character):
         distance_x = self.x - character.x
@@ -66,9 +87,29 @@ class monster_05:
         self._take_hit()
         return True
 
-    def update(self, _character, _stage):
+    def update(self, character, _stage):
         now = get_time()
         elapsed = now - self.animation_started_at
+        self.dash_start = None
+        if self.state == 'attack':
+            if self.ATTACK_WINDUP < elapsed and self.dash_progress < 1:
+                progress = min(
+                    1, (elapsed - self.ATTACK_WINDUP) / self.ATTACK_DASH_DURATION
+                )
+                # Close this fraction of the current gap over the remaining dash.
+                step = (progress - self.dash_progress) / (1 - self.dash_progress)
+                distance_x = character.x - self.x
+                if distance_x:
+                    self.attack_direction = -1 if distance_x < 0 else 1
+                self.dash_start = (self.x, self.y)
+                self.x += distance_x * step
+                self.y += (character.y - self.y) * step
+                self.dash_progress = progress
+            if elapsed >= len(self.ATTACK_BODY_X) * self.ATTACK_FRAME_DURATION:
+                self.state = 'idle'
+                self.animation_started_at = now
+            return
+
         if (
             self.state == 'hurt'
             and elapsed >= len(self.HURT_FRAME_LEFTS) * self.HURT_FRAME_DURATION
@@ -81,11 +122,53 @@ class monster_05:
         ):
             self.state = 'dead'
 
+        if self.state == 'idle' and now >= self.next_attack_at:
+            distance_x = character.x - self.x
+            if (
+                abs(distance_x) <= self.ATTACK_RANGE_X
+                and abs(character.y - self.y) <= self.ATTACK_RANGE_Y
+            ):
+                self.state = 'attack'
+                self.animation_started_at = now
+                self.next_attack_at = now + self.ATTACK_INTERVAL
+                self.attack_direction = -1 if distance_x < 0 else 1
+                self.dash_progress = 0
+                self.dash_hit = False
+
+    def dash_hits(self, character):
+        if self.dash_start is None or self.dash_hit:
+            return False
+
+        x, y = self.dash_start
+        dx, dy = self.x - x, self.y - y
+        span = dx * dx + dy * dy
+        if span:
+            fraction = ((character.x - x) * dx + (character.y - y) * dy) / span
+            fraction = max(0, min(1, fraction))
+            x += dx * fraction
+            y += dy * fraction
+
+        self.dash_hit = (
+            abs(character.x - x) <= CHARACTER_HALF_WIDTH + self.DASH_HALF_WIDTH
+            and abs(character.y - y) <= CHARACTER_HALF_HEIGHT + self.DASH_HALF_HEIGHT
+        )
+        return self.dash_hit
+
+    def leave_stage(self):
+        self.dash_start = None
+        if self.state == 'attack':
+            self.state = 'idle'
+            self.animation_started_at = get_time()
+
     def draw(self):
         if self.state == 'dead':
             return
 
         elapsed = get_time() - self.animation_started_at
+        if self.state == 'attack':
+            self._draw_attack(elapsed)
+            return
+
         if self.state == 'death':
             frame = min(
                 int(elapsed / self.DEATH_FRAME_DURATION), len(self.DEATH_FRAME_LEFTS) - 1
@@ -109,6 +192,20 @@ class monster_05:
             self.IDLE_FRAME_LEFTS[frame], self.IDLE_FRAME_BOTTOM,
             self.IDLE_FRAME_WIDTH, self.IDLE_FRAME_HEIGHT,
             self.x, self.y, self.DRAW_WIDTH, self.DRAW_HEIGHT,
+        )
+
+    def _draw_attack(self, elapsed):
+        frame = min(
+            int(elapsed / self.ATTACK_FRAME_DURATION), len(self.ATTACK_BODY_X) - 1
+        )
+        offset_x = self.ATTACK_FRAME_WIDTH / 2 - self.ATTACK_BODY_X[frame]
+        self.attack_image.clip_composite_draw(
+            frame * self.ATTACK_FRAME_WIDTH, self.ATTACK_FRAME_BOTTOM,
+            self.ATTACK_FRAME_WIDTH, self.ATTACK_FRAME_HEIGHT,
+            0, 'h' if self.attack_direction < 0 else '',
+            self.x + offset_x * self.DRAW_SCALE * self.attack_direction, self.y,
+            round(self.ATTACK_FRAME_WIDTH * self.DRAW_SCALE),
+            round(self.ATTACK_FRAME_HEIGHT * self.DRAW_SCALE),
         )
 
     def _draw_hurt(self, frame):

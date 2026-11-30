@@ -254,6 +254,8 @@ def update_world():
     if previous_stage_index == 2 and stage_index != 2:
         for cloud in cloud_monsters:
             cloud.leave_stage()
+    elif previous_stage_index == 3 and stage_index != 3:
+        stage_02_1_monster.leave_stage()
 
     stage1.resolve_character_collision(character, previous_x, previous_y)
     if character.y + CHARACTER_HALF_HEIGHT < 0:
@@ -292,6 +294,9 @@ def update_world():
     if stage_index == 2:
         for cloud in cloud_monsters:
             cloud.update_water(character, bubble_effect.is_active)
+    elif stage_index == 3 and stage_02_1_monster.dash_hits(character):
+        if not bubble_effect.is_active:
+            character.hurt()
     ui.update(character.is_hurt)
     start_death_if_out_of_lives()
 
