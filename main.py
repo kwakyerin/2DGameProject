@@ -23,6 +23,11 @@ from game_screens import GameScreens
 SCREEN_WIDTH = 1100
 SCREEN_HEIGHT = 650
 SCREEN_EDGE = 25
+GAME_CLEAR_BUTTON_DELAY = 1.5
+GAME_CLEAR_BUTTON_WIDTH = 300
+GAME_CLEAR_BUTTON_HEIGHT = 100
+GAME_CLEAR_BUTTON_GAP = 40
+GAME_CLEAR_BUTTON_Y = 180
 RESPAWN_EDGE_PADDING = 10
 AUTO_RESPAWN_AFTER_DEATH = False
 STAGES = (stage_01, stage_01_1, stage_02, stage_02_1, stage_03, eventmap, bossmap)
@@ -43,13 +48,14 @@ START_STAGE = bossmap
 def reset_world():
     global running, character, transformeffect, treat_effect
     global fire_effect, fire_attack_effect, bubble_effect
-    global ui, game_clear_image, game_cleared
+    global ui, game_clear_image, game_cleared, game_clear_shown_at, game_clear_buttons
     global stage1,stage_index,monsters,centipedes,items,attack_hit
     global cloud_monsters, stage_02_1_monsters
     global unlocked_colors
 
     running=True
     game_cleared=False
+    game_clear_shown_at = None
     stage_index=STAGES.index(START_STAGE)
     stage1=STAGES[stage_index]()
     character=Pink()
@@ -81,7 +87,21 @@ def reset_world():
     bubble_effect=BubbleEffect()
     ui=UI()
     game_clear_image=load_image('UI/GameClear.png')
+    center_x = SCREEN_WIDTH // 2
+    button_offset = (GAME_CLEAR_BUTTON_WIDTH + GAME_CLEAR_BUTTON_GAP) // 2
+    game_clear_buttons = (
+        ('first', load_image('UI/First.png'), center_x - button_offset),
+        ('end', load_image('UI/End.png'), center_x + button_offset),
+    )
     pass
+
+
+def game_clear_buttons_visible():
+    return (
+        game_clear_shown_at is not None
+        and get_time() - game_clear_shown_at >= GAME_CLEAR_BUTTON_DELAY
+    )
+
 
 def is_raining():
     return stage_index in (2, 3) and (
@@ -336,6 +356,8 @@ def update_world():
 
 #화면에 그리기
 def render_world():
+    global game_clear_shown_at
+
     clear_canvas()
     stage1.draw()
     for monster in get_stage_monsters():
@@ -371,7 +393,15 @@ def render_world():
             900,
             300,
         )
+        if game_clear_buttons_visible():
+            for _, image, x in game_clear_buttons:
+                image.draw(
+                    x, GAME_CLEAR_BUTTON_Y,
+                    GAME_CLEAR_BUTTON_WIDTH, GAME_CLEAR_BUTTON_HEIGHT,
+                )
     update_canvas()
+    if game_cleared and game_clear_shown_at is None:
+        game_clear_shown_at = get_time()
 
 
 def is_stage_cleared():
@@ -442,15 +472,29 @@ def handle_events():
     event_list = get_events()
 
     for event in event_list:
-        if event.type == SDL_QUIT:
+        if event.type == SDL_QUIT or (
+            event.type == SDL_KEYDOWN and event.key == SDLK_ESCAPE
+        ):
             running = False
+            return
 
-        elif event.type==SDL_KEYDOWN:
-            if event.key==SDLK_ESCAPE:
-                running=False
-            elif game_cleared:
-                continue
-            elif character.is_dead:
+        if game_cleared:
+            if (
+                event.type == SDL_MOUSEBUTTONDOWN
+                and event.button == SDL_BUTTON_LEFT
+                and game_clear_buttons_visible()
+            ):
+                mouse_y = SCREEN_HEIGHT - 1 - event.y
+                if abs(mouse_y - GAME_CLEAR_BUTTON_Y) < GAME_CLEAR_BUTTON_HEIGHT / 2:
+                    for action, _, x in game_clear_buttons:
+                        if abs(event.x - x) < GAME_CLEAR_BUTTON_WIDTH / 2:
+                            if action == 'end':
+                                running = False
+                            return action
+            continue
+
+        if event.type==SDL_KEYDOWN:
+            if character.is_dead:
                 continue
             elif event.key==SDLK_a:
                 character.dir=-1
@@ -505,17 +549,22 @@ def handle_events():
 def main(show_start=True):
     open_canvas(SCREEN_WIDTH, SCREEN_HEIGHT)
     try:
-        if show_start:
-            screens = GameScreens(SCREEN_WIDTH, SCREEN_HEIGHT)
-            if not screens.show_start_menu():
-                return
+        while True:
+            if show_start:
+                screens = GameScreens(SCREEN_WIDTH, SCREEN_HEIGHT)
+                if not screens.show_start_menu():
+                    return
 
-        reset_world()
-        while running:
-            handle_events()
-            update_world()
-            render_world()
-            delay(0.01)
+            reset_world()
+            while running:
+                if handle_events() == 'first' or not running:
+                    break
+                update_world()
+                render_world()
+                delay(0.01)
+            if not running:
+                return
+            show_start = True
     finally:
         close_canvas()
 
