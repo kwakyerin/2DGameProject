@@ -37,18 +37,19 @@ TRANSFORM_KEY_COLORS = {
     SDLK_2: 'blue',
     SDLK_3: 'yellow',
 }
-START_STAGE = stage_01_1
+START_STAGE = bossmap
 
 #월드 구성하는 객체들 초기화
 def reset_world():
     global running, character, transformeffect, treat_effect
     global fire_effect, fire_attack_effect, bubble_effect
-    global ui
+    global ui, game_clear_image, game_cleared
     global stage1,stage_index,monsters,centipedes,items,attack_hit
     global cloud_monsters, stage_02_1_monsters
     global unlocked_colors
 
     running=True
+    game_cleared=False
     stage_index=STAGES.index(START_STAGE)
     stage1=STAGES[stage_index]()
     character=Pink()
@@ -79,6 +80,7 @@ def reset_world():
     fire_attack_effect=FireAttackEffect()
     bubble_effect=BubbleEffect()
     ui=UI()
+    game_clear_image=load_image('UI/GameClear.png')
     pass
 
 def is_raining():
@@ -189,7 +191,10 @@ def place_character_at_respawn():
 
 #게임 상태 업데이트
 def update_world():
-    global stage1,stage_index,attack_hit
+    global stage1,stage_index,attack_hit,game_cleared
+
+    if game_cleared:
+        return
 
     if character.is_dead:
         character.update()
@@ -321,6 +326,12 @@ def update_world():
                     fire_attack_effect.projectiles.remove(projectile)
                     break
     bubble_effect.update(character.x, character.y)
+    if (
+        isinstance(stage1, bossmap)
+        and stage1.boss.state == 'dead'
+    ):
+        game_cleared = True
+        stop_active_skills()
     pass
 
 #화면에 그리기
@@ -353,6 +364,13 @@ def render_world():
         'blue': get_skill_cooldown_progress(bubble_effect),
         'yellow': get_skill_cooldown_progress(fire_effect),
     }, unlocked_colors)
+    if game_cleared:
+        game_clear_image.draw(
+            SCREEN_WIDTH / 2,
+            SCREEN_HEIGHT / 2,
+            900,
+            300,
+        )
     update_canvas()
 
 
@@ -430,6 +448,8 @@ def handle_events():
         elif event.type==SDL_KEYDOWN:
             if event.key==SDLK_ESCAPE:
                 running=False
+            elif game_cleared:
+                continue
             elif character.is_dead:
                 continue
             elif event.key==SDLK_a:
