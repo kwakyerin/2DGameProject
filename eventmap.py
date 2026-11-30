@@ -6,6 +6,8 @@ from collision import check_platform_collision
 class eventmap:
     STAR_FRAME_LEFTS = (36, 282, 535, 810, 1090, 1360, 1621, 1870)
     STAR_FRAME_DELAY = 0.07
+    STAR_DRAW_WIDTH = 68
+    STAR_DRAW_HEIGHT = 73
 
     def __init__(self):
         self.retained_colors = {}
@@ -14,9 +16,6 @@ class eventmap:
 
         self.background=load_image('Event_Map/black_background.png')
         self.star = load_image('Effect/Star.png')
-        self.star_x = randint(40, 1060)
-        self.star_y = randint(40, 610)
-        self.star_start_time = get_time()
         
         self.Tile_01=load_image('Event_Map/Pink.png')
         self.Tile_02=load_image('Event_Map/Blue.png')
@@ -123,6 +122,20 @@ class eventmap:
             },
         ]
 
+        self.star_x, self.star_y = self._pick_star_position()
+        self.star_start_time = get_time()
+
+    def _pick_star_position(self):
+        while True:
+            x = randint(40, 1060)
+            y = randint(40, 610)
+            if not any(
+                abs(x - platform['x']) <= (platform['width'] + self.STAR_DRAW_WIDTH) / 2
+                and abs(y - platform['y']) <= (platform['height'] + self.STAR_DRAW_HEIGHT) / 2
+                for platform in self.platforms
+            ):
+                return x, y
+
     def change_color(self, color):
         if color == self.current_color:
             return
@@ -174,7 +187,7 @@ class eventmap:
         )
         self.star.clip_draw(
             self.STAR_FRAME_LEFTS[star_frame], 220, 280, 300,
-            self.star_x, self.star_y, 68, 73,
+            self.star_x, self.star_y, self.STAR_DRAW_WIDTH, self.STAR_DRAW_HEIGHT,
         )
 
     def update(self):
