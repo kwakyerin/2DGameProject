@@ -1,4 +1,5 @@
 from math import hypot
+from random import choice, uniform
 
 from pico2d import get_time, load_image
 from collision import CHARACTER_HALF_HEIGHT, CHARACTER_HALF_WIDTH
@@ -42,6 +43,15 @@ class Cloud:
     ATTACK_FRAME_DURATION = 0.1
     ATTACK_RELEASE_FRAME = 3
     ATTACK_INTERVAL = 1.6
+    TELEPORT_INTERVAL_RANGE = (3.0, 6.0)
+    TELEPORT_DISTANCE = 110
+    TELEPORT_FRAME_EDGES = (41, 388, 736, 1082, 1468, 1815, 2168)
+    TELEPORT_FRAME_COUNT = len(TELEPORT_FRAME_EDGES) - 1
+    TELEPORT_FRAME_BOTTOM = 74
+    TELEPORT_FRAME_HEIGHT = 585
+    TELEPORT_FRAME_DURATION = 0.11
+    TELEPORT_MOVE_FRAME = 3
+    TELEPORT_BODY_WIDTH = 300
     WATER_FRAMES = (
         (54, 263, 243, 208),
         (357, 232, 195, 230),
@@ -59,13 +69,16 @@ class Cloud:
     DRAW_WIDTH = 100
     DRAW_HEIGHT = round(DRAW_WIDTH * IDLE_FRAME_HEIGHT / IDLE_FRAME_WIDTH)
 
-    def __init__(self, x, y):
+    def __init__(self, x, y, screen_width=1100, screen_height=650):
         self.x = x
         self.y = y
+        self.screen_width = screen_width
+        self.screen_height = screen_height
         self.idle_image = load_image('monster/Cloud/Idle.png')
         self.hurt_image = load_image('monster/Cloud/Hurt.png')
         self.death_image = load_image('monster/Cloud/Die.png')
         self.attack_image = load_image('monster/Cloud/Attack.png')
+        self.teleport_image = load_image('monster/Cloud/Teleport.png')
         self.water_image = load_image('monster/Cloud/Water.png')
         self.health = self.MAX_HEALTH
         self.state = 'idle'
@@ -73,6 +86,8 @@ class Cloud:
         self.direction = -1
         self.next_attack_at = self.animation_started_at
         self.attack_target = None
+        self.next_teleport_at = None
+        self.teleport_moved = False
         self.water_shots = []
 
     def _take_hit(self):
@@ -108,11 +123,26 @@ class Cloud:
     def update(self, character, _stage):
         now = get_time()
         elapsed = now - self.animation_started_at
+        if self.next_teleport_at is None:
+            self.next_teleport_at = now + uniform(*self.TELEPORT_INTERVAL_RANGE)
+
         if (
             self.state == 'death'
             and elapsed >= self.DEATH_FRAME_COUNT * self.DEATH_FRAME_DURATION
         ):
             self.state = 'dead'
+
+        if self.state == 'teleport':
+            if (
+                not self.teleport_moved
+                and elapsed >= self.TELEPORT_MOVE_FRAME * self.TELEPORT_FRAME_DURATION
+            ):
+                self._teleport_next_to(character)
+                self.teleport_moved = True
+            if elapsed >= self.TELEPORT_FRAME_COUNT * self.TELEPORT_FRAME_DURATION:
+                self.state = 'idle'
+                self.animation_started_at = now
+            return
 
         if self.state == 'attack':
             if (
@@ -132,7 +162,15 @@ class Cloud:
             self.state = 'idle'
             self.animation_started_at = now
 
-        if self.state != 'idle' or now < self.next_attack_at:
+        if self.state != 'idle':
+            return
+        if now >= self.next_teleport_at:
+            self.state = 'teleport'
+            self.animation_started_at = now
+            self.teleport_moved = False
+            self.next_teleport_at = now + uniform(*self.TELEPORT_INTERVAL_RANGE)
+            return
+        if now < self.next_attack_at:
             return
         distance_x = character.x - self.x
         if (
@@ -144,6 +182,23 @@ class Cloud:
             self.state = 'attack'
             self.animation_started_at = now
             self.next_attack_at = now + self.ATTACK_INTERVAL
+
+    def _teleport_next_to(self, character):
+        margin_x = self.DRAW_WIDTH / 2
+        positions = [
+            x for x in (
+                character.x - self.TELEPORT_DISTANCE,
+                character.x + self.TELEPORT_DISTANCE,
+            )
+            if margin_x <= x <= self.screen_width - margin_x
+        ]
+        if not positions:
+            return
+
+        self.x = choice(positions)
+        margin_y = self.DRAW_HEIGHT / 2
+        self.y = max(margin_y, min(character.y, self.screen_height - margin_y))
+        self.direction = 1 if self.x < character.x else -1
 
     def _fire_water(self):
         target_x, target_y = self.attack_target
@@ -194,7 +249,8 @@ class Cloud:
     def leave_stage(self):
         self.water_shots.clear()
         self.attack_target = None
-        if self.state == 'attack':
+        self.next_teleport_at = None
+        if self.state in ('attack', 'teleport'):
             self.state = 'idle'
             self.animation_started_at = get_time()
 
@@ -204,6 +260,20 @@ class Cloud:
             return
 
         elapsed = get_time() - self.animation_started_at
+        if self.state == 'teleport':
+            frame = min(
+                int(elapsed / self.TELEPORT_FRAME_DURATION), self.TELEPORT_FRAME_COUNT - 1
+            )
+            left, right = self.TELEPORT_FRAME_EDGES[frame:frame + 2]
+            width = right - left
+            scale = self.DRAW_WIDTH / self.TELEPORT_BODY_WIDTH
+            self.teleport_image.clip_composite_draw(
+                left, self.TELEPORT_FRAME_BOTTOM, width, self.TELEPORT_FRAME_HEIGHT,
+                0, 'h' if self.direction > 0 else '',
+                self.x, self.y, round(width * scale), round(self.TELEPORT_FRAME_HEIGHT * scale),
+            )
+            return
+
         if self.state == 'death':
             frame = min(
                 int(elapsed / self.DEATH_FRAME_DURATION), self.DEATH_FRAME_COUNT - 1
@@ -211,8 +281,9 @@ class Cloud:
             left, right = self.DEATH_FRAME_EDGES[frame:frame + 2]
             width = right - left
             scale = self.DRAW_WIDTH / self.IDLE_FRAME_WIDTH
-            self.death_image.clip_draw(
+            self.death_image.clip_composite_draw(
                 left, self.DEATH_FRAME_BOTTOM, width, self.DEATH_FRAME_HEIGHT,
+                0, 'h' if self.direction > 0 else '',
                 self.x, self.y, round(width * scale), round(self.DEATH_FRAME_HEIGHT * scale),
             )
             return

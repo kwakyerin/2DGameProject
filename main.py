@@ -65,7 +65,7 @@ def reset_world():
         monster_01(700, 152, draw_y_offset=5),
     ]
     centipedes = [monster_02(800, 55)]
-    cloud_monster = Cloud(820, 405)
+    cloud_monster = Cloud(820, 405, SCREEN_WIDTH, SCREEN_HEIGHT)
     items = {
         1: [Item('blue', 550, 205)],
         3: [Item('yellow', 200, 100)],
