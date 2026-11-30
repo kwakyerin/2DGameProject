@@ -15,6 +15,10 @@ class eventmap:
     TWINKLE_FRAME_COUNT = 8
     TWINKLE_FRAME_WIDTH = 271
     TWINKLE_FRAME_DELAY = 0.08
+    TWINKLE_DRAW_WIDTH = 72
+    TWINKLE_DRAW_HEIGHT = 80
+    TWINKLE_SCALE_RANGE = (0.3, 1.2)
+    TWINKLE_SPAWN_INTERVAL = 2.0
 
     def __init__(self):
         self.retained_colors = {}
@@ -220,19 +224,28 @@ class eventmap:
             return
 
         if self.twinkle_position is None:
-            self.twinkle_position = (randint(40, 1060), randint(40, 610))
+            scale = uniform(*self.TWINKLE_SCALE_RANGE)
+            width = round(self.TWINKLE_DRAW_WIDTH * scale)
+            height = round(self.TWINKLE_DRAW_HEIGHT * scale)
+            self.twinkle_draw_size = (width, height)
+            margin_x = max(40, (width + 1) // 2)
+            margin_y = max(40, (height + 1) // 2)
+            self.twinkle_position = (
+                randint(margin_x, 1100 - margin_x),
+                randint(margin_y, 650 - margin_y),
+            )
             self.twinkle_start_time = now
 
         frame = int((now - self.twinkle_start_time) / self.TWINKLE_FRAME_DELAY)
         if frame >= self.TWINKLE_FRAME_COUNT:
             self.twinkle_position = None
-            self.twinkle_start_time = now + uniform(*self.STAR_WAIT_RANGE)
+            self.twinkle_start_time += self.TWINKLE_SPAWN_INTERVAL
             return
 
         x, y = self.twinkle_position
         self.twinkle.clip_draw(
             frame * self.TWINKLE_FRAME_WIDTH, 224, self.TWINKLE_FRAME_WIDTH, 300,
-            x, y, 72, 80,
+            x, y, *self.twinkle_draw_size,
         )
 
     def update(self):
