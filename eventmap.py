@@ -1,13 +1,22 @@
+from random import randint
+
 from pico2d import load_image, get_time
 from collision import check_platform_collision
 
 class eventmap:
+    STAR_FRAME_LEFTS = (36, 282, 535, 810, 1090, 1360, 1621, 1870)
+    STAR_FRAME_DELAY = 0.07
+
     def __init__(self):
         self.retained_colors = {}
         self.change_time = 0
         self.current_color = 1
 
         self.background=load_image('Event_Map/black_background.png')
+        self.star = load_image('Effect/Star.png')
+        self.star_x = randint(40, 1060)
+        self.star_y = randint(40, 610)
+        self.star_start_time = get_time()
         
         self.Tile_01=load_image('Event_Map/Pink.png')
         self.Tile_02=load_image('Event_Map/Blue.png')
@@ -158,6 +167,15 @@ class eventmap:
                 platform['x'], platform['y'],
                 platform['width'], platform['height']
             )
+
+        star_elapsed = get_time() - self.star_start_time
+        star_frame = (
+            int(star_elapsed / self.STAR_FRAME_DELAY) % len(self.STAR_FRAME_LEFTS)
+        )
+        self.star.clip_draw(
+            self.STAR_FRAME_LEFTS[star_frame], 220, 280, 300,
+            self.star_x, self.star_y, 68, 73,
+        )
 
     def update(self):
         now = get_time()
