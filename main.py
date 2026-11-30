@@ -199,9 +199,10 @@ def update_world():
             place_character_at_respawn()
             character.is_dead = False
             ui.restore_health()
-            for monster in get_stage_monsters():
-                # Spawning in contact should not count as a new hit.
-                monster.check_character_contact(character)
+            if stage_index in (0, 1):
+                for monster in get_stage_monsters():
+                    # Spawning in contact should not count as a new hit.
+                    monster.check_character_contact(character)
         return
 
     # Use the clear state from the previous frame so the arrow is drawn first.
@@ -286,7 +287,7 @@ def update_world():
     treat_effect.update(character.x, character.y)
     fire_effect.update(character.x, character.y)
     fire_attack_effect.update()
-    if stage_index in (0, 1):
+    if stage_index in (0, 1, 2):
         for projectile in fire_attack_effect.projectiles[:]:
             frame = FireAttackEffect.FRAME_RECTS[projectile['frame']]
             projectile_width = frame[2] * FireAttackEffect.DRAW_SCALE
@@ -349,6 +350,8 @@ def get_stage_monsters():
         return monsters
     if stage_index == 1:
         return centipedes
+    if stage_index == 2:
+        return (stage1.cloud_monster,)
     return ()
 
 #캐릭터를 바꿀 때 현재 플레이 상태 유지

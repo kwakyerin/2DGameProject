@@ -153,8 +153,6 @@ class stage_02:
                 platform['width'], platform['height']
             )
 
-        self.cloud_monster.draw()
-
         if self.rain_drops and self.rain_density > 0:
             self.rain_image.opacify(self.rain_density)
             for drop in self.rain_drops:
