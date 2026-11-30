@@ -13,6 +13,7 @@ from eventmap import eventmap
 from bossmap import bossmap
 from monster_01 import monster_01
 from monster_02 import monster_02
+from monster_cloud import Cloud
 from UI import UI
 from item import Item
 from collision import CHARACTER_HALF_HEIGHT, CHARACTER_HALF_WIDTH
@@ -44,6 +45,7 @@ def reset_world():
     global fire_effect, fire_attack_effect, bubble_effect
     global ui
     global stage1,stage_index,monsters,centipedes,items,attack_hit
+    global cloud_monster
     global earliest_stage_index
     global unlocked_colors
     global transform_cooldown_until
@@ -63,6 +65,7 @@ def reset_world():
         monster_01(700, 152, draw_y_offset=5),
     ]
     centipedes = [monster_02(800, 55)]
+    cloud_monster = Cloud(820, 405)
     items = {
         1: [Item('blue', 550, 205)],
         3: [Item('yellow', 200, 100)],
@@ -243,6 +246,9 @@ def update_world():
             character.x = SCREEN_EDGE
             previous_x = character.x
 
+    if previous_stage_index == 2 and stage_index != 2:
+        cloud_monster.leave_stage()
+
     stage1.resolve_character_collision(character, previous_x, previous_y)
     if character.y + CHARACTER_HALF_HEIGHT < 0:
         respawn_after_fall()
@@ -277,6 +283,8 @@ def update_world():
             and not bubble_effect.is_active
         ):
             hurt()
+    if stage_index == 2:
+        cloud_monster.update_water(character, bubble_effect.is_active)
     ui.update(character.is_hurt)
     start_death_if_out_of_lives()
 
@@ -333,8 +341,10 @@ def is_stage_cleared():
     if stage_index == 3:
         return 'yellow' in unlocked_colors
 
-    return are_stage_monsters_defeated() and (
-        stage_index != 1 or not items.get(stage_index)
+    return (
+        stage_index in ARROW_GATED_STAGES
+        and are_stage_monsters_defeated()
+        and (stage_index != 1 or not items.get(stage_index))
     )
 
 
@@ -351,7 +361,7 @@ def get_stage_monsters():
     if stage_index == 1:
         return centipedes
     if stage_index == 2:
-        return (stage1.cloud_monster,)
+        return (cloud_monster,)
     return ()
 
 #캐릭터를 바꿀 때 현재 플레이 상태 유지

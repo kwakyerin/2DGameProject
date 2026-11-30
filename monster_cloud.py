@@ -1,7 +1,11 @@
+from math import hypot
+
 from pico2d import get_time, load_image
+from collision import CHARACTER_HALF_HEIGHT, CHARACTER_HALF_WIDTH
 
 
 class Cloud:
+    MAX_HEALTH = 5
     IDLE_FRAME_LEFTS = (47, 313, 578, 842, 1103, 1365, 1630, 1893)
     IDLE_FRAME_BOTTOM = 210
     IDLE_FRAME_WIDTH = 250
@@ -21,6 +25,37 @@ class Cloud:
         3: ((799, 190, 1082, 450), (840, 450, 1082, 534)),
     }
     HURT_FRAME_DURATION = 0.08
+    DEATH_FRAME_EDGES = (35, 292, 567, 828, 1097, 1360, 1626, 1904, 2166)
+    DEATH_FRAME_COUNT = len(DEATH_FRAME_EDGES) - 1
+    DEATH_FRAME_BOTTOM = 210
+    DEATH_FRAME_HEIGHT = 304
+    DEATH_FRAME_DURATION = 0.12
+    TILE_SIZE = 50
+    ATTACK_RANGE_X = 10 * TILE_SIZE
+    ATTACK_RANGE_Y = TILE_SIZE
+    ATTACK_FRAME_EDGES = (44, 305, 569, 833, 1098, 1363, 1629, 1896, 2154)
+    ATTACK_FRAME_COUNT = len(ATTACK_FRAME_EDGES) - 1
+    ATTACK_FRAME_SLICES = {
+        2: ((569, 190, 800, 330), (569, 330, 833, 534)),
+        3: ((800, 190, 1098, 330), (833, 330, 1098, 534)),
+    }
+    ATTACK_FRAME_DURATION = 0.1
+    ATTACK_RELEASE_FRAME = 3
+    ATTACK_INTERVAL = 1.6
+    WATER_FRAMES = (
+        (54, 263, 243, 208),
+        (357, 232, 195, 230),
+        (615, 232, 190, 241),
+        (881, 277, 233, 169),
+        (1190, 275, 209, 153),
+        (1475, 278, 181, 130),
+        (1742, 283, 147, 110),
+        (1991, 278, 113, 93),
+    )
+    WATER_FRAME_DURATION = 0.23
+    WATER_SPEED = 320
+    WATER_DRAW_SCALE = 0.19
+    WATER_HIT_RADIUS = 14
     DRAW_WIDTH = 100
     DRAW_HEIGHT = round(DRAW_WIDTH * IDLE_FRAME_HEIGHT / IDLE_FRAME_WIDTH)
 
@@ -29,75 +64,208 @@ class Cloud:
         self.y = y
         self.idle_image = load_image('monster/Cloud/Idle.png')
         self.hurt_image = load_image('monster/Cloud/Hurt.png')
+        self.death_image = load_image('monster/Cloud/Die.png')
+        self.attack_image = load_image('monster/Cloud/Attack.png')
+        self.water_image = load_image('monster/Cloud/Water.png')
+        self.health = self.MAX_HEALTH
         self.state = 'idle'
         self.animation_started_at = get_time()
+        self.direction = -1
+        self.next_attack_at = self.animation_started_at
+        self.attack_target = None
+        self.water_shots = []
 
-    def _start_hurt(self):
-        self.state = 'hurt'
+    def _take_hit(self):
+        self.health -= 1
+        self.state = 'death' if self.health == 0 else 'hurt'
         self.animation_started_at = get_time()
+        self.attack_target = None
 
     def hit_by(self, character):
         distance_x = self.x - character.x
         if (
-            distance_x * character.dir <= 0
+            self.health == 0
+            or distance_x * character.dir <= 0
             or abs(distance_x) > 85
             or abs(self.y - character.y) > 80
         ):
             return False
 
-        self._start_hurt()
+        self._take_hit()
         return True
 
     def hit_by_fire_attack(self, x, y, projectile_width, projectile_height):
         if (
-            abs(self.x - x) > (self.DRAW_WIDTH + projectile_width) / 2
+            self.health == 0
+            or abs(self.x - x) > (self.DRAW_WIDTH + projectile_width) / 2
             or abs(self.y - y) > (self.DRAW_HEIGHT + projectile_height) / 2
         ):
             return False
 
-        self._start_hurt()
+        self._take_hit()
         return True
 
-    def update(self, _character, _stage):
+    def update(self, character, _stage):
         now = get_time()
+        elapsed = now - self.animation_started_at
+        if (
+            self.state == 'death'
+            and elapsed >= self.DEATH_FRAME_COUNT * self.DEATH_FRAME_DURATION
+        ):
+            self.state = 'dead'
+
+        if self.state == 'attack':
+            if (
+                self.attack_target is not None
+                and elapsed >= self.ATTACK_RELEASE_FRAME * self.ATTACK_FRAME_DURATION
+            ):
+                self._fire_water()
+            if elapsed >= self.ATTACK_FRAME_COUNT * self.ATTACK_FRAME_DURATION:
+                self.state = 'idle'
+                self.animation_started_at = now
+            return
+
         if (
             self.state == 'hurt'
-            and now - self.animation_started_at
-            >= self.HURT_FRAME_COUNT * self.HURT_FRAME_DURATION
+            and elapsed >= self.HURT_FRAME_COUNT * self.HURT_FRAME_DURATION
         ):
             self.state = 'idle'
             self.animation_started_at = now
 
+        if self.state != 'idle' or now < self.next_attack_at:
+            return
+        distance_x = character.x - self.x
+        if (
+            abs(distance_x) <= self.ATTACK_RANGE_X
+            and abs(character.y - self.y) <= self.ATTACK_RANGE_Y
+        ):
+            self.direction = -1 if distance_x < 0 else 1
+            self.attack_target = (character.x, character.y)
+            self.state = 'attack'
+            self.animation_started_at = now
+            self.next_attack_at = now + self.ATTACK_INTERVAL
+
+    def _fire_water(self):
+        target_x, target_y = self.attack_target
+        # Keep the muzzle behind the target when the player is very close.
+        x = self.x + self.direction * min(24, abs(target_x - self.x) / 2)
+        y = self.y - 24
+        dx, dy = target_x - x, target_y - y
+        distance = hypot(dx, dy)
+        if distance:
+            dx, dy = dx / distance, dy / distance
+        else:
+            dx, dy = self.direction, 0
+        self.water_shots.append({
+            'x': x, 'y': y, 'dx': dx, 'dy': dy,
+            'fired_at': None, 'age': 0,
+        })
+        self.attack_target = None
+
+    def update_water(self, character, is_invincible):
+        now = get_time()
+        duration = len(self.WATER_FRAMES) * self.WATER_FRAME_DURATION
+        active_shots = []
+        for shot in self.water_shots:
+            if shot['fired_at'] is None:
+                shot['fired_at'] = now
+                active_shots.append(shot)
+                continue
+            age = min(now - shot['fired_at'], duration)
+            dx, dy = shot['dx'], shot['dy']
+            target_x = character.x - shot['x']
+            target_y = character.y - shot['y']
+            closest = max(
+                shot['age'] * self.WATER_SPEED,
+                min(age * self.WATER_SPEED, target_x * dx + target_y * dy),
+            )
+            if (
+                abs(target_x - closest * dx) <= CHARACTER_HALF_WIDTH + self.WATER_HIT_RADIUS
+                and abs(target_y - closest * dy) <= CHARACTER_HALF_HEIGHT + self.WATER_HIT_RADIUS
+            ):
+                if not is_invincible:
+                    character.hurt()
+                continue
+            if age < duration:
+                shot['age'] = age
+                active_shots.append(shot)
+        self.water_shots = active_shots
+
+    def leave_stage(self):
+        self.water_shots.clear()
+        self.attack_target = None
+        if self.state == 'attack':
+            self.state = 'idle'
+            self.animation_started_at = get_time()
+
     def draw(self):
+        self._draw_water()
+        if self.state == 'dead':
+            return
+
         elapsed = get_time() - self.animation_started_at
+        if self.state == 'death':
+            frame = min(
+                int(elapsed / self.DEATH_FRAME_DURATION), self.DEATH_FRAME_COUNT - 1
+            )
+            left, right = self.DEATH_FRAME_EDGES[frame:frame + 2]
+            width = right - left
+            scale = self.DRAW_WIDTH / self.IDLE_FRAME_WIDTH
+            self.death_image.clip_draw(
+                left, self.DEATH_FRAME_BOTTOM, width, self.DEATH_FRAME_HEIGHT,
+                self.x, self.y, round(width * scale), round(self.DEATH_FRAME_HEIGHT * scale),
+            )
+            return
+
         if self.state == 'hurt':
             frame = min(
                 int(elapsed / self.HURT_FRAME_DURATION), self.HURT_FRAME_COUNT - 1
             )
-            self._draw_hurt(frame)
+            self._draw_pose(self.hurt_image, self.HURT_FRAME_EDGES, self.HURT_FRAME_SLICES, frame)
+            return
+
+        if self.state == 'attack':
+            frame = min(
+                int(elapsed / self.ATTACK_FRAME_DURATION), self.ATTACK_FRAME_COUNT - 1
+            )
+            self._draw_pose(self.attack_image, self.ATTACK_FRAME_EDGES, self.ATTACK_FRAME_SLICES, frame)
             return
 
         frame = int(elapsed / self.IDLE_FRAME_DURATION) % len(self.IDLE_FRAME_LEFTS)
-        self.idle_image.clip_draw(
+        self.idle_image.clip_composite_draw(
             self.IDLE_FRAME_LEFTS[frame], self.IDLE_FRAME_BOTTOM,
             self.IDLE_FRAME_WIDTH, self.IDLE_FRAME_HEIGHT,
+            0, 'h' if self.direction > 0 else '',
             self.x, self.y, self.DRAW_WIDTH, self.DRAW_HEIGHT,
         )
 
-    def _draw_hurt(self, frame):
-        left, right = self.HURT_FRAME_EDGES[frame:frame + 2]
+    def _draw_pose(self, image, frame_edges, frame_slices, frame):
+        left, right = frame_edges[frame:frame + 2]
         top, bottom = self.HURT_FRAME_TOP, self.HURT_FRAME_BOTTOM
         center_x, center_y = (left + right) / 2, (top + bottom) / 2
         scale = self.DRAW_WIDTH / self.IDLE_FRAME_WIDTH
-        slices = self.HURT_FRAME_SLICES.get(frame, ((left, top, right, bottom),))
+        flip = 'h' if self.direction > 0 else ''
+        slices = frame_slices.get(frame, ((left, top, right, bottom),))
         for left, top, right, bottom in slices:
             draw_left = round((left - center_x) * scale)
             draw_right = round((right - center_x) * scale)
             draw_bottom = round((center_y - bottom) * scale)
             draw_top = round((center_y - top) * scale)
-            self.hurt_image.clip_draw(
+            image.clip_composite_draw(
                 left, self.HURT_SHEET_HEIGHT - bottom, right - left, bottom - top,
-                self.x + (draw_left + draw_right) / 2,
+                0, flip,
+                self.x - self.direction * (draw_left + draw_right) / 2,
                 self.y + (draw_bottom + draw_top) / 2,
                 draw_right - draw_left, draw_top - draw_bottom,
+            )
+
+    def _draw_water(self):
+        for shot in self.water_shots:
+            frame = int(shot['age'] / self.WATER_FRAME_DURATION)
+            left, bottom, width, height = self.WATER_FRAMES[frame]
+            distance = shot['age'] * self.WATER_SPEED
+            self.water_image.clip_composite_draw(
+                left, bottom, width, height, 0, 'h' if shot['dx'] > 0 else '',
+                shot['x'] + shot['dx'] * distance, shot['y'] + shot['dy'] * distance,
+                round(width * self.WATER_DRAW_SCALE), round(height * self.WATER_DRAW_SCALE),
             )

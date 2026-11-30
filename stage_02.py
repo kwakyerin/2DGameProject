@@ -1,7 +1,6 @@
 import random
 from pico2d import get_time, load_image
 from collision import check_platform_collision
-from monster_cloud import Cloud
 
 class stage_02:
     RAIN_MIN_SPAWN_INTERVAL = 0.03
@@ -31,7 +30,6 @@ class stage_02:
     def __init__(self):
         self.background=load_image('background/Stage_02.png')
         self._initialize_weather()
-        self.cloud_monster = Cloud(820, 405)
         self.grass=load_image('Map_02/DGrass/Tile_01.png')
         self.Tile_01=load_image('Map_02/Blue_Cloud/BCloud_03.png')
         self.Tile_02=load_image('Map_02/Blue_Cloud/BCloud_04.png')
