@@ -34,7 +34,7 @@ TRANSFORM_KEY_COLORS = {
     SDLK_2: 'blue',
     SDLK_3: 'yellow',
 }
-START_STAGE = stage_02_1
+START_STAGE = stage_01
 
 #월드 구성하는 객체들 초기화
 def reset_world():
@@ -429,8 +429,8 @@ def main(show_start=True):
     try:
         if show_start:
             screens = GameScreens(SCREEN_WIDTH, SCREEN_HEIGHT)
-            screens.show_until_exit('start')
-            return
+            if not screens.show_start_menu():
+                return
 
         reset_world()
         while running:
