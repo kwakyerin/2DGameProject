@@ -175,6 +175,10 @@ class eventmap:
 
         self.background.draw(400,300)
 
+        now = get_time()
+        self._draw_twinkle(now)
+        self._draw_shooting_star(now)
+
         for platform in self.platforms:
             if not self._is_platform_active(platform):
                 continue
@@ -184,9 +188,7 @@ class eventmap:
                 platform['width'], platform['height']
             )
 
-        now = get_time()
-        self._draw_twinkle(now)
-
+    def _draw_shooting_star(self, now):
         if now < self.star_start_time:
             return
 
