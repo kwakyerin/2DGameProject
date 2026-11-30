@@ -8,6 +8,8 @@ class eventmap:
     STAR_FRAME_DELAY = 0.07
     STAR_DRAW_WIDTH = 68
     STAR_DRAW_HEIGHT = 73
+    STAR_TRAVEL_X = 180
+    STAR_TRAVEL_Y = 150
     STAR_WAIT_RANGE = (1.0, 4.0)
 
     def __init__(self):
@@ -123,19 +125,35 @@ class eventmap:
             },
         ]
 
-        self.star_position = None
+        self.star_origin = None
         self.star_start_time = get_time()
 
-    def _pick_star_position(self):
+    def _pick_star_origin(self):
         while True:
-            x = randint(40, 1060)
-            y = randint(40, 610)
+            x = randint(40 + self.STAR_TRAVEL_X, 1060)
+            y = randint(325, 610)
             if not any(
-                abs(x - platform['x']) <= (platform['width'] + self.STAR_DRAW_WIDTH) / 2
-                and abs(y - platform['y']) <= (platform['height'] + self.STAR_DRAW_HEIGHT) / 2
+                self._star_path_crosses_platform(x, y, platform)
                 for platform in self.platforms
             ):
                 return x, y
+
+    def _star_path_crosses_platform(self, x, y, platform):
+        half_width = (platform['width'] + self.STAR_DRAW_WIDTH) / 2 + 1
+        half_height = (platform['height'] + self.STAR_DRAW_HEIGHT) / 2 + 1
+        dx = x - platform['x']
+        dy = y - platform['y']
+
+        # Compare the portions of the fall that overlap the block on each axis.
+        entry = max(
+            0, (dx - half_width) / self.STAR_TRAVEL_X,
+            (dy - half_height) / self.STAR_TRAVEL_Y,
+        )
+        departure = min(
+            1, (dx + half_width) / self.STAR_TRAVEL_X,
+            (dy + half_height) / self.STAR_TRAVEL_Y,
+        )
+        return entry <= departure
 
     def change_color(self, color):
         if color == self.current_color:
@@ -186,17 +204,21 @@ class eventmap:
         if now < self.star_start_time:
             return
 
-        if self.star_position is None:
-            self.star_position = self._pick_star_position()
+        if self.star_origin is None:
+            self.star_origin = self._pick_star_origin()
             self.star_start_time = now
 
-        star_frame = int((now - self.star_start_time) / self.STAR_FRAME_DELAY)
+        elapsed_frames = (now - self.star_start_time) / self.STAR_FRAME_DELAY
+        star_frame = int(elapsed_frames)
         if star_frame >= len(self.STAR_FRAME_LEFTS):
-            self.star_position = None
+            self.star_origin = None
             self.star_start_time = now + uniform(*self.STAR_WAIT_RANGE)
             return
 
-        star_x, star_y = self.star_position
+        progress = elapsed_frames / len(self.STAR_FRAME_LEFTS)
+        origin_x, origin_y = self.star_origin
+        star_x = origin_x - self.STAR_TRAVEL_X * progress
+        star_y = origin_y - self.STAR_TRAVEL_Y * progress
         self.star.clip_draw(
             self.STAR_FRAME_LEFTS[star_frame], 220, 280, 300,
             star_x, star_y, self.STAR_DRAW_WIDTH, self.STAR_DRAW_HEIGHT,
