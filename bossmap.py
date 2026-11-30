@@ -18,12 +18,8 @@ class bossmap:
     def draw(self):
         self.background.draw(550, 325, 1100, 650)
         self.image.draw(550,10,1200,300)
-        self.boss.draw()
 
         pass
-
-    def update(self, character):
-        self.boss.update(character, self.left, self.right)
 
     def resolve_character_collision(self, character, previous_x, previous_y):
         character.on_ground = False

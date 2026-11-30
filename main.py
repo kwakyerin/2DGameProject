@@ -280,8 +280,6 @@ def update_world():
         stage1.update_rain()
     elif stage_index == 4:
         stage1.update_asteroids(character, bubble_effect.is_active)
-    elif isinstance(stage1, bossmap):
-        stage1.update(character)
 
     if is_raining():
         stop_active_skills()
@@ -317,12 +315,13 @@ def update_world():
     treat_effect.update(character.x, character.y)
     fire_effect.update(character.x, character.y)
     fire_attack_effect.update()
-    if stage_index in (0, 1, 2, 3, 4):
+    attack_targets = get_stage_monsters()
+    if attack_targets:
         for projectile in fire_attack_effect.projectiles[:]:
             frame = FireAttackEffect.FRAME_RECTS[projectile['frame']]
             projectile_width = frame[2] * FireAttackEffect.DRAW_SCALE
             projectile_height = frame[3] * FireAttackEffect.DRAW_SCALE
-            for monster in get_stage_monsters():
+            for monster in attack_targets:
                 if monster.hit_by_fire_attack(
                     projectile['x'],
                     projectile['y'],
@@ -392,6 +391,8 @@ def get_stage_monsters():
         return stage_02_1_monsters
     if stage_index == 4:
         return (stage1.monster,)
+    if isinstance(stage1, bossmap):
+        return (stage1.boss,)
     return ()
 
 #캐릭터를 바꿀 때 현재 플레이 상태 유지
