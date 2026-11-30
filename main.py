@@ -126,7 +126,7 @@ def start_death_if_out_of_lives():
         transformeffect.is_active = False
 
 def get_visible_stage_items():
-    if stage_index == 1 and not are_stage_monsters_defeated():
+    if stage_index in (1, 3) and not are_stage_monsters_defeated():
         return ()
     return items.get(stage_index, ())
 
