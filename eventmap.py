@@ -8,6 +8,7 @@ class eventmap:
     STAR_FRAME_DELAY = 0.07
     STAR_DRAW_WIDTH = 68
     STAR_DRAW_HEIGHT = 73
+    STAR_SCALE_RANGE = (0.7, 1.8)
     STAR_TRAVEL_X = 180
     STAR_TRAVEL_Y = 150
     STAR_WAIT_RANGE = (1.0, 4.0)
@@ -178,9 +179,15 @@ class eventmap:
             return
 
         if self.star_origin is None:
+            scale = uniform(*self.STAR_SCALE_RANGE)
+            width = round(self.STAR_DRAW_WIDTH * scale)
+            height = round(self.STAR_DRAW_HEIGHT * scale)
+            self.star_draw_size = (width, height)
+            margin_x = max(40, (width + 1) // 2)
+            margin_y = max(40, (height + 1) // 2)
             self.star_origin = (
-                randint(40 + self.STAR_TRAVEL_X, 1060),
-                randint(40 + self.STAR_TRAVEL_Y, 610),
+                randint(margin_x + self.STAR_TRAVEL_X, 1100 - margin_x),
+                randint(margin_y + self.STAR_TRAVEL_Y, 650 - margin_y),
             )
             self.star_start_time = now
 
@@ -197,7 +204,7 @@ class eventmap:
         star_y = origin_y - self.STAR_TRAVEL_Y * progress
         self.star.clip_draw(
             self.STAR_FRAME_LEFTS[star_frame], 220, 280, 300,
-            star_x, star_y, self.STAR_DRAW_WIDTH, self.STAR_DRAW_HEIGHT,
+            star_x, star_y, *self.star_draw_size,
         )
 
     def update(self):
