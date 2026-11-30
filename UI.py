@@ -165,7 +165,7 @@ class UI:
             )
             image.draw(x, y, self.HEART_SIZE, self.HEART_SIZE)
 
-    def draw_next(self, visible):
+    def draw_next(self, visible, *, base_y=0):
         if not visible:
             self.next_visible_since = None
             return
@@ -177,6 +177,6 @@ class UI:
         elapsed = now - self.next_visible_since
         opacity = (1 + cos(tau * elapsed / self.NEXT_BLINK_PERIOD)) / 2
         x = self.SCREEN_WIDTH - self.RIGHT_MARGIN - self.NEXT_WIDTH // 2
-        y = self.NEXT_BOTTOM_MARGIN + self.NEXT_HEIGHT // 2
+        y = base_y + self.NEXT_BOTTOM_MARGIN + self.NEXT_HEIGHT // 2
         self.next_image.opacify(opacity)
         self.next_image.draw(x, y, self.NEXT_WIDTH, self.NEXT_HEIGHT)

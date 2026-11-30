@@ -26,7 +26,7 @@ RESPAWN_EDGE_PADDING = 10
 AUTO_RESPAWN_AFTER_DEATH = False
 TRANSFORM_COOLDOWN = 5.0
 STAGES = (stage_01, stage_01_1, stage_02, stage_02_1, stage_03, eventmap, bossmap)
-ARROW_GATED_STAGES = (0, 1, 3)
+ARROW_GATED_STAGES = (0, 1, 2, 3)
 ITEM_CHARACTER_CLASSES = {
     'pink': Pink,
     'blue': Blue,
@@ -338,7 +338,9 @@ def render_world():
         'blue': get_skill_cooldown_progress(bubble_effect),
         'yellow': get_skill_cooldown_progress(fire_effect),
     }, unlocked_colors)
-    ui.draw_next(is_stage_cleared())
+    stage_cleared = is_stage_cleared()
+    arrow_base_y = stage1.get_exit_platform_top() if stage_cleared and stage_index == 2 else 0
+    ui.draw_next(stage_cleared, base_y=arrow_base_y)
     update_canvas()
 
 
@@ -377,7 +379,8 @@ def transform_character(character_class):
     character = character_class()
     for attribute in (
         'x', 'y', 'frame', 'speed', 'dir', 'on_ground', 'vy',
-        'gravity', 'jump_power', 'is_attack', 'animation_time'
+        'gravity', 'jump_power', 'is_attack', 'animation_time',
+        'is_hurt', 'hurt_animation_time',
     ):
         setattr(character, attribute, getattr(previous_character, attribute))
     transformeffect.start()

@@ -138,6 +138,13 @@ class stage_02:
         bottom = top - height
         return left, bottom, right, top
 
+    def get_exit_platform_top(self):
+        exit_platform = max(
+            self.platforms, key=lambda platform: platform['x'] + platform['width'] / 2
+        )
+        _, _, _, top = self._get_platform_collision_box(exit_platform)
+        return top
+
     def draw(self):
         self.background.draw(550, 325, 1100, 650)
         if self.rain_opacity > 0:
