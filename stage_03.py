@@ -9,6 +9,10 @@ from collision import (
 from monster_06 import monster_06
 
 class stage_03:
+    SCREEN_WIDTH = 1100
+    SCREEN_HEIGHT = 650
+    MONSTER_SPAWN_MIN_X = 200
+    MONSTER_SPAWN_EDGE_MARGIN = 60
     ASTEROID_MIN_INTERVAL = 5.0
     ASTEROID_MAX_INTERVAL = 12.0
     ASTEROIDS_PER_SPAWN = 20
@@ -95,10 +99,17 @@ class stage_03:
             },
         ]
         spawn_platform = self.platforms[1]
-        _, _, _, platform_top = self._get_platform_collision_box(spawn_platform)
+        left, _, right, platform_top = self._get_platform_collision_box(spawn_platform)
+        margin = self.MONSTER_SPAWN_EDGE_MARGIN
+        spawn_x = random.uniform(
+            max(self.MONSTER_SPAWN_MIN_X, left + margin),
+            min(self.SCREEN_WIDTH - margin, right - margin),
+        )
         self.monster = monster_06(
-            1100 - monster_06.DRAW_WIDTH / 2,
+            spawn_x,
             platform_top + monster_06.DRAW_HEIGHT / 2 + 5,
+            screen_width=self.SCREEN_WIDTH,
+            screen_height=self.SCREEN_HEIGHT,
         )
 
     def _get_random_asteroid_interval(self):
@@ -150,7 +161,10 @@ class stage_03:
         )
 
     def draw(self):
-        self.background.draw(550, 325, 1100, 650)
+        self.background.draw(
+            self.SCREEN_WIDTH / 2, self.SCREEN_HEIGHT / 2,
+            self.SCREEN_WIDTH, self.SCREEN_HEIGHT,
+        )
 
         for platform in self.platforms:
             platform['image'].draw(
@@ -214,8 +228,8 @@ class stage_03:
         if now >= self.next_asteroid_at:
             for _ in range(self.ASTEROIDS_PER_SPAWN):
                 self.asteroids.append({
-                    'x': random.uniform(0, 1100),
-                    'y': 650,
+                    'x': random.uniform(0, self.SCREEN_WIDTH),
+                    'y': self.SCREEN_HEIGHT,
                     'speed': random.uniform(250, 400),
                     'wind_speed': random.uniform(70, 140),
                     'pass_through_platforms': (

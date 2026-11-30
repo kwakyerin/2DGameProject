@@ -6,7 +6,7 @@ from collision import CHARACTER_HALF_HEIGHT, CHARACTER_HALF_WIDTH
 
 
 class Boss:
-    MAX_HEALTH = 10
+    MAX_HEALTH = 50
     INTRO_IDLE_DURATION = 3.0
     DRAW_SCALE = 1.0
     SHEET_HEIGHT = 724

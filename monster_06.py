@@ -1,5 +1,4 @@
-from math import cos, hypot, sin, tau
-from random import choice, uniform
+from math import hypot, tau
 
 from pico2d import get_time, load_image
 
@@ -30,27 +29,29 @@ class monster_06:
     ATTACK_INTERVAL = 1.6
     ATTACK_RECOVERY_DURATION = 1.0
     BLACK_HOLE_RELEASE_DELAY = 3 * ATTACK_FRAME_DURATION
-    BLACK_HOLE_OFFSET_RANGE = (2 * TILE_SIZE, 6 * TILE_SIZE)
-    BLACK_HOLE_PULL_RADIUS = 175
-    BLACK_HOLE_MAX_PULL = 5.0
-    BLACK_HOLE_KNOCKBACK_X = 69
+    BLACK_HOLE_PULL_RADIUS = 265
+    BLACK_HOLE_CORE_RADIUS = 55
+    BLACK_HOLE_MAX_PULL = 3.6
+    BLACK_HOLE_CHASE_SPEED = 150
+    BLACK_HOLE_KNOCKBACK_X = 85
     BLACK_HOLE_KNOCKBACK_VY = 9
     BLACK_HOLE_FRAME_LEFTS = (17, 283, 554, 822, 1093, 1366, 1636, 1908)
     BLACK_HOLE_FRAME_BOTTOM = 218
     BLACK_HOLE_FRAME_WIDTH = 264
     BLACK_HOLE_FRAME_HEIGHT = 276
-    BLACK_HOLE_DRAW_SCALE = 1.35
+    BLACK_HOLE_DRAW_SCALE = 1.50
     BLACK_HOLE_FRAME_DURATION = 0.12
     BLACK_HOLE_DURATION = 6.0
     BLACK_HOLE_ROTATION_SPEED = tau
-    DRAW_WIDTH = 510
-    DRAW_HEIGHT = 600
+    DRAW_WIDTH = 102
     DRAW_SCALE = DRAW_WIDTH / IDLE_FRAME_WIDTH
+    DRAW_HEIGHT = round(FRAME_HEIGHT * DRAW_SCALE)
     REACTION_DRAW_WIDTH = round(REACTION_FRAME_WIDTH * DRAW_SCALE)
 
-    def __init__(self, x, y):
+    def __init__(self, x, y, *, screen_width, screen_height):
         self.x = x
         self.y = y
+        self.black_hole_center = (screen_width / 2, screen_height / 2)
         self.state = 'idle'
         self.health = self.MAX_HEALTH
         self.idle_image = load_image('Monster_06/Idle.png')
@@ -96,7 +97,7 @@ class monster_06:
 
     def update(self, character, _stage):
         now = get_time()
-        self._update_black_hole(now)
+        self._update_black_hole(now, character)
         if self.state == 'death' and now >= self.animation_started_at + self.DEATH_DURATION:
             self.state = 'dead'
         elif self.state == 'attack' and now >= self.animation_started_at + self.ATTACK_DURATION:
@@ -121,28 +122,35 @@ class monster_06:
                 self.state = 'attack'
                 self.animation_started_at = now
                 self.next_attack_at = now + self.ATTACK_INTERVAL
-                self.attack_direction = choice((-1, 1))
+                self.attack_direction = -1 if self.black_hole_center[0] < self.x else 1
                 self.pending_black_hole = {
-                    'orbit_offset': self.attack_direction * uniform(*self.BLACK_HOLE_OFFSET_RANGE),
+                    'position': self.black_hole_center,
                     'released_at': now + self.BLACK_HOLE_RELEASE_DELAY,
                     'hit_character': False,
                 }
 
-    def _update_black_hole(self, now):
+    def _update_black_hole(self, now, character):
         pending = self.pending_black_hole
         if pending is not None and now >= pending['released_at']:
+            pending['updated_at'] = now
             self.black_hole = pending
             self.pending_black_hole = None
 
-        if (
-            self.black_hole is not None
-            and now >= self.black_hole['released_at'] + self.BLACK_HOLE_DURATION
-        ):
+        black_hole = self.black_hole
+        if black_hole is None:
+            return
+        if now >= black_hole['released_at'] + self.BLACK_HOLE_DURATION:
             self.black_hole = None
+            return
 
-    def _black_hole_position(self, offset, age):
-        angle = tau * age / self.BLACK_HOLE_DURATION
-        return self.x + offset * cos(angle), self.y - offset * sin(angle)
+        elapsed = now - black_hole['updated_at']
+        black_hole['updated_at'] = now
+        x, y = black_hole['position']
+        dx, dy = character.x - x, character.y - y
+        distance = hypot(dx, dy)
+        if distance > 0:
+            step = min(self.BLACK_HOLE_CHASE_SPEED * elapsed, distance)
+            black_hole['position'] = (x + dx / distance * step, y + dy / distance * step)
 
     def apply_black_hole(self, character, is_invincible=False):
         black_hole = self.black_hole
@@ -153,43 +161,30 @@ class monster_06:
         if age >= self.BLACK_HOLE_DURATION:
             return False
 
-        hole_x, hole_y = self._black_hole_position(black_hole['orbit_offset'], age)
+        hole_x, hole_y = black_hole['position']
         dx = hole_x - character.x
         dy = hole_y - character.y
         distance = hypot(dx, dy)
 
-        hole_radius_x = round(self.BLACK_HOLE_FRAME_WIDTH * self.BLACK_HOLE_DRAW_SCALE) / 2
-        hole_radius_y = round(self.BLACK_HOLE_FRAME_HEIGHT * self.BLACK_HOLE_DRAW_SCALE) / 2
-        character_left = character.x - 25
-        character_right = character.x + 25
-        character_bottom = character.y - 35
-        character_top = character.y + 35
-        nearest_x = min(max(hole_x, character_left), character_right)
-        nearest_y = min(max(hole_y, character_bottom), character_top)
-        ellipse_dx = (nearest_x - hole_x) / hole_radius_x
-        ellipse_dy = (nearest_y - hole_y) / hole_radius_y
-        touches_black_hole = ellipse_dx * ellipse_dx + ellipse_dy * ellipse_dy <= 1
-        if not touches_black_hole and distance >= self.BLACK_HOLE_PULL_RADIUS:
+        if distance >= self.BLACK_HOLE_PULL_RADIUS:
             return False
 
-        if touches_black_hole:
-            character.x = hole_x
-            character.y = hole_y
-            character.speed = 0
-            character.vy = 0
-            character.on_ground = False
-            character.is_attack = False
-
         if (
-            touches_black_hole
+            distance <= self.BLACK_HOLE_CORE_RADIUS
             and not black_hole['hit_character']
             and not character.is_hurt
         ):
             black_hole['hit_character'] = True
+            direction = -1 if dx >= 0 else 1
+            character.x += direction * self.BLACK_HOLE_KNOCKBACK_X
+            character.y += self.BLACK_HOLE_KNOCKBACK_VY
+            character.vy = max(character.vy, self.BLACK_HOLE_KNOCKBACK_VY)
+            character.on_ground = False
+            character.is_attack = False
             return True
 
         if distance > 0:
-            pull = self.BLACK_HOLE_MAX_PULL * (1 - distance / self.BLACK_HOLE_PULL_RADIUS)
+            pull = min(distance, self.BLACK_HOLE_MAX_PULL * (1 - distance / self.BLACK_HOLE_PULL_RADIUS))
             character.x += dx / distance * pull
             if not character.on_ground:
                 character.y += dy / distance * pull
@@ -248,7 +243,7 @@ class monster_06:
         age = now - black_hole['released_at']
         frame = int(age / self.BLACK_HOLE_FRAME_DURATION) % len(self.BLACK_HOLE_FRAME_LEFTS)
         angle = -age * self.BLACK_HOLE_ROTATION_SPEED
-        x, y = self._black_hole_position(black_hole['orbit_offset'], age)
+        x, y = black_hole['position']
         self.black_hole_image.clip_composite_draw(
             self.BLACK_HOLE_FRAME_LEFTS[frame], self.BLACK_HOLE_FRAME_BOTTOM,
             self.BLACK_HOLE_FRAME_WIDTH, self.BLACK_HOLE_FRAME_HEIGHT,

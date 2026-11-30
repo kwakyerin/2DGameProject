@@ -37,7 +37,7 @@ TRANSFORM_KEY_COLORS = {
     SDLK_2: 'blue',
     SDLK_3: 'yellow',
 }
-START_STAGE = bossmap
+START_STAGE = stage_01_1
 
 #월드 구성하는 객체들 초기화
 def reset_world():
@@ -61,10 +61,10 @@ def reset_world():
         monster_01(730, 507, draw_y_offset=5),
         monster_01(700, 152, draw_y_offset=5),
     ]
-    centipedes = [monster_02(800, 55)]
+    centipedes = [monster_02(x, 55) for x in (200, 350, 550, 800, 980)]
     cloud_monsters = [
-        Cloud(x, 405, SCREEN_WIDTH, SCREEN_HEIGHT)
-        for x in (200, 820)
+        Cloud(x, y, SCREEN_WIDTH, SCREEN_HEIGHT)
+        for x, y in ((200, 405), (400, 405), (580, 295), (820, 405), (1000, 405))
     ]
     stage_02_1_monsters = [monster_05(690, 260), monster_05(560, 540)]
     items = {
@@ -331,6 +331,13 @@ def render_world():
         monster.draw()
     if stage_index == 4:
         stage1.draw_hazards()
+    arrow_visible = isinstance(stage1, eventmap) or (
+        stage_index < len(STAGES) - 1
+        and are_stage_monsters_defeated()
+        and not items.get(stage_index)
+    )
+    arrow_base_y = stage1.get_exit_platform_top() if arrow_visible and stage_index == 2 else 0
+    ui.draw_next(arrow_visible, base_y=arrow_base_y)
     for item in get_visible_stage_items():
         item.draw()
     transformeffect.draw()
@@ -346,11 +353,6 @@ def render_world():
         'blue': get_skill_cooldown_progress(bubble_effect),
         'yellow': get_skill_cooldown_progress(fire_effect),
     }, unlocked_colors)
-    arrow_visible = isinstance(stage1, eventmap) or (
-        stage_index < len(STAGES) - 1 and are_stage_monsters_defeated()
-    )
-    arrow_base_y = stage1.get_exit_platform_top() if arrow_visible and stage_index == 2 else 0
-    ui.draw_next(arrow_visible, base_y=arrow_base_y)
     update_canvas()
 
 
@@ -499,4 +501,4 @@ def main(show_start=True):
 
 
 if __name__ == '__main__':
-    main(show_start=False)
+    main(show_start=True)

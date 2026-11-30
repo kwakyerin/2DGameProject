@@ -143,6 +143,7 @@ class FireAttackEffect:
     )
     FRAME_COUNT = len(FRAME_RECTS)
     FRAME_DELAY = 0.07
+    FLIGHT_LOOP_START_FRAME = 4
     DRAW_SCALE = 0.3
     DRAW_MAX_WIDTH = max(frame[2] for frame in FRAME_RECTS) * DRAW_SCALE
     SPAWN_OFFSET = 50
@@ -171,12 +172,10 @@ class FireAttackEffect:
             if projectile['animation_time'] >= self.FRAME_DELAY:
                 projectile['frame'] += 1
                 projectile['animation_time'] -= self.FRAME_DELAY
+                if projectile['frame'] == self.FRAME_COUNT:
+                    projectile['frame'] = self.FLIGHT_LOOP_START_FRAME
 
-            if (
-                projectile['frame'] < self.FRAME_COUNT
-                and -self.DRAW_MAX_WIDTH <= projectile['x']
-                <= self.SCREEN_WIDTH + self.DRAW_MAX_WIDTH
-            ):
+            if -self.DRAW_MAX_WIDTH <= projectile['x'] <= self.SCREEN_WIDTH + self.DRAW_MAX_WIDTH:
                 active_projectiles.append(projectile)
 
         self.projectiles = active_projectiles
