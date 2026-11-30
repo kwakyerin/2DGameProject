@@ -1,4 +1,4 @@
-from random import randint
+from random import randint, uniform
 
 from pico2d import load_image, get_time
 from collision import check_platform_collision
@@ -8,6 +8,7 @@ class eventmap:
     STAR_FRAME_DELAY = 0.07
     STAR_DRAW_WIDTH = 68
     STAR_DRAW_HEIGHT = 73
+    STAR_WAIT_RANGE = (1.0, 4.0)
 
     def __init__(self):
         self.retained_colors = {}
@@ -122,7 +123,7 @@ class eventmap:
             },
         ]
 
-        self.star_x, self.star_y = self._pick_star_position()
+        self.star_position = None
         self.star_start_time = get_time()
 
     def _pick_star_position(self):
@@ -181,13 +182,24 @@ class eventmap:
                 platform['width'], platform['height']
             )
 
-        star_elapsed = get_time() - self.star_start_time
-        star_frame = (
-            int(star_elapsed / self.STAR_FRAME_DELAY) % len(self.STAR_FRAME_LEFTS)
-        )
+        now = get_time()
+        if now < self.star_start_time:
+            return
+
+        if self.star_position is None:
+            self.star_position = self._pick_star_position()
+            self.star_start_time = now
+
+        star_frame = int((now - self.star_start_time) / self.STAR_FRAME_DELAY)
+        if star_frame >= len(self.STAR_FRAME_LEFTS):
+            self.star_position = None
+            self.star_start_time = now + uniform(*self.STAR_WAIT_RANGE)
+            return
+
+        star_x, star_y = self.star_position
         self.star.clip_draw(
             self.STAR_FRAME_LEFTS[star_frame], 220, 280, 300,
-            self.star_x, self.star_y, self.STAR_DRAW_WIDTH, self.STAR_DRAW_HEIGHT,
+            star_x, star_y, self.STAR_DRAW_WIDTH, self.STAR_DRAW_HEIGHT,
         )
 
     def update(self):
