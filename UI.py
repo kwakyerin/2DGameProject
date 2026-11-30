@@ -59,6 +59,10 @@ class UI:
     def heal(self):
         self.lost_hearts = max(0, self.lost_hearts - 1)
 
+    def restore_health(self):
+        self.lost_hearts = 0
+        self.was_hurt = False
+
     def _draw_profile(
         self, image, x, y, width, height, progress, is_unlocked
     ):

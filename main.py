@@ -22,6 +22,7 @@ SCREEN_WIDTH = 1100
 SCREEN_HEIGHT = 650
 SCREEN_EDGE = 25
 RESPAWN_EDGE_PADDING = 10
+AUTO_RESPAWN_AFTER_DEATH = False
 TRANSFORM_COOLDOWN = 5.0
 STAGES = (stage_01, stage_01_1, stage_02, stage_02_1, stage_03, eventmap, bossmap)
 ITEM_CHARACTER_CLASSES = {
@@ -43,11 +44,9 @@ def reset_world():
     global ui
     global stage1,stage_index,monsters,centipedes,items,attack_hit
     global unlocked_colors
-    global game_over
     global transform_cooldown_until
 
     running=True
-    game_over=False
     stage_index=STAGES.index(START_STAGE)
     stage1=STAGES[stage_index]()
     character=Pink()
@@ -110,10 +109,10 @@ def get_skill_cooldown_progress(effect):
     return min(effect.elapsed_time / effect.DURATION, 1)
 
 def start_death_if_out_of_lives():
-    global game_over
-    if not game_over and ui.lost_hearts >= UI.HEART_COUNT:
-        game_over = True
+    if ui.lost_hearts >= UI.HEART_COUNT:
         character.die()
+        stop_active_skills()
+        transformeffect.is_active = False
 
 def get_visible_stage_items():
     if stage_index == 1 and not are_stage_monsters_defeated():
@@ -158,18 +157,23 @@ def get_respawn_position():
             return x, platform_top + CHARACTER_HALF_HEIGHT
 
     if hasattr(stage1, 'left') and hasattr(stage1, 'top'):
-        x = max(SCREEN_EDGE, stage1.left + CHARACTER_HALF_WIDTH)
+        x = max(
+            SCREEN_EDGE + RESPAWN_EDGE_PADDING,
+            stage1.left + CHARACTER_HALF_WIDTH,
+        )
         return x, stage1.top + CHARACTER_HALF_HEIGHT
 
     raise RuntimeError('Current stage has no respawn platform')
 
 def respawn_after_fall():
-    x, y = get_respawn_position()
     character.hurt()
     ui.lose_heart()
     ui.was_hurt = character.is_hurt
-    character.x = x
-    character.y = y
+    place_character_at_respawn()
+
+
+def place_character_at_respawn():
+    character.x, character.y = get_respawn_position()
     character.speed = 0
     character.vy = 0
     character.on_ground = True
@@ -181,8 +185,19 @@ def respawn_after_fall():
 def update_world():
     global stage1,stage_index,attack_hit
 
-    if game_over:
+    if character.is_dead:
         character.update()
+        if (
+            AUTO_RESPAWN_AFTER_DEATH
+            and character.frame == character.DEATH_FRAME_COUNT - 1
+            and character.animation_time >= character.DEATH_FRAME_DELAY
+        ):
+            place_character_at_respawn()
+            character.is_dead = False
+            ui.restore_health()
+            for monster in get_stage_monsters():
+                # Spawning in contact should not count as a new hit.
+                monster.check_character_contact(character)
         return
 
     # Use the clear state from the previous frame so the arrow is drawn first.
@@ -370,7 +385,7 @@ def handle_events():
         elif event.type==SDL_KEYDOWN:
             if event.key==SDLK_ESCAPE:
                 running=False
-            elif game_over:
+            elif character.is_dead:
                 continue
             elif event.key==SDLK_a:
                 character.dir=-1
@@ -415,7 +430,7 @@ def handle_events():
                         treat_effect.start(character.x, character.y)
                         ui.heal()
 
-        elif event.type==SDL_KEYUP and not game_over:
+        elif event.type==SDL_KEYUP and not character.is_dead:
             if event.key==SDLK_a and character.dir==-1:
                 character.speed=0
                 character.frame=0

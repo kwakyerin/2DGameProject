@@ -56,11 +56,12 @@ class Yellow:
     def update(self):
         if self.is_dead:
             self.animation_time += 0.01
-            if self.animation_time >= self.DEATH_FRAME_DELAY:
+            if (
+                self.animation_time >= self.DEATH_FRAME_DELAY
+                and self.frame < self.DEATH_FRAME_COUNT - 1
+            ):
                 self.animation_time -= self.DEATH_FRAME_DELAY
-                self.frame = min(
-                    self.frame + 1, self.DEATH_FRAME_COUNT - 1
-                )
+                self.frame += 1
             return
 
         self.x += self.dir * self.speed
