@@ -16,8 +16,10 @@ from monster_02 import monster_02
 from UI import UI
 from item import Item
 from collision import CHARACTER_HALF_HEIGHT, CHARACTER_HALF_WIDTH
+from game_screens import GameScreens
 
 SCREEN_WIDTH = 1100
+SCREEN_HEIGHT = 650
 SCREEN_EDGE = 25
 RESPAWN_EDGE_PADDING = 10
 TRANSFORM_COOLDOWN = 5.0
@@ -422,14 +424,23 @@ def handle_events():
                 character.frame=0
 
 
-open_canvas(SCREEN_WIDTH,650)
+def main(show_start=True):
+    open_canvas(SCREEN_WIDTH, SCREEN_HEIGHT)
+    try:
+        if show_start:
+            screens = GameScreens(SCREEN_WIDTH, SCREEN_HEIGHT)
+            screens.show_until_exit('start')
+            return
 
-reset_world()
+        reset_world()
+        while running:
+            handle_events()
+            update_world()
+            render_world()
+            delay(0.01)
+    finally:
+        close_canvas()
 
-while running:
-    handle_events()
-    update_world()
-    render_world()
-    delay(0.01)
 
-close_canvas()
+if __name__ == '__main__':
+    main()
