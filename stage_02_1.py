@@ -58,10 +58,6 @@ class stage_02_1(stage_02):
             },
         ]
 
-    def draw(self):
-        super().draw()
-        self.monster.draw()
-
     def _get_platform_collision_box(self, platform):
         x = platform['x'] + platform['collision_offset_x']
         width = platform['collision_width']

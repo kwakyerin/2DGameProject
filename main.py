@@ -300,7 +300,7 @@ def update_world():
     treat_effect.update(character.x, character.y)
     fire_effect.update(character.x, character.y)
     fire_attack_effect.update()
-    if stage_index in (0, 1, 2):
+    if stage_index in (0, 1, 2, 3):
         for projectile in fire_attack_effect.projectiles[:]:
             frame = FireAttackEffect.FRAME_RECTS[projectile['frame']]
             projectile_width = frame[2] * FireAttackEffect.DRAW_SCALE
@@ -369,6 +369,8 @@ def get_stage_monsters():
         return centipedes
     if stage_index == 2:
         return cloud_monsters
+    if stage_index == 3:
+        return (stage1.monster,)
     return ()
 
 #캐릭터를 바꿀 때 현재 플레이 상태 유지
