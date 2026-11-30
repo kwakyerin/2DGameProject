@@ -6,15 +6,26 @@ from collision import check_platform_collision
 
 class stage_01:
     LEAF_COUNT = 20
+    LEAF_FRAME_DURATION = 0.1
+    LEAF_FRAMES = (
+        (56, 299, 171, 121),
+        (263, 296, 170, 135),
+        (475, 276, 155, 169),
+        (690, 279, 150, 187),
+        (892, 304, 161, 150),
+        (1110, 298, 164, 123),
+        (1325, 296, 164, 126),
+        (1541, 301, 160, 122),
+        (1737, 302, 170, 116),
+        (1951, 302, 166, 116),
+    )
+    LEAF_FRAME_SIZE = max(max(width, height) for _, _, width, height in LEAF_FRAMES)
 
     def __init__(self):
         self.background=load_image('background/Stage_01.png')
         self.leaf_image=load_image('Effect/Leaf.png')
         self.leaves = [
-            self._create_leaf(
-                random.uniform(0, 1100),
-                random.uniform(0, 650),
-            )
+            self._create_leaf((random.uniform(0, 1100), random.uniform(0, 650)))
             for _ in range(self.LEAF_COUNT)
         ]
         self.last_leaf_update_at = get_time()
@@ -88,32 +99,41 @@ class stage_01:
             platform['image'].draw(x, y, w, h)
 
         for leaf in self.leaves:
+            frame = int(leaf['age'] / self.LEAF_FRAME_DURATION) + leaf['initial_frame']
+            left, bottom, width, height = self.LEAF_FRAMES[frame % len(self.LEAF_FRAMES)]
+            scale = leaf['size'] / self.LEAF_FRAME_SIZE
             self.leaf_image.clip_composite_draw(
-                300, 494, 590, 270,
+                left, bottom, width, height,
                 leaf['angle'],
                 leaf['flip'],
                 leaf['x'],
                 leaf['y'],
-                leaf['width'],
-                leaf['height'],
+                round(width * scale),
+                round(height * scale),
             )
 
-    def _create_leaf(self, x=None, y=None):
+    def _create_leaf(self, position=None):
         size = random.uniform(35, 55)
+        if position is None:
+            if random.random() < 0.5:
+                position = (random.uniform(0, 1100), 650 + size)
+            else:
+                position = (1100 + size, random.uniform(0, 650))
+        x, y = position
         return {
-            'x': 1100 + size * 0.5 if x is None else x,
-            'y': random.uniform(0, 650) if y is None else y,
+            'x': x,
+            'y': y,
             'age': 0,
-            'drift_speed': random.uniform(45, 70),
-            'fall_speed': random.uniform(25, 50),
-            'sway_amplitude': random.uniform(10, 20),
+            'initial_frame': random.randrange(len(self.LEAF_FRAMES)),
+            'drift_speed': random.uniform(42, 66),
+            'fall_speed': random.uniform(24, 40),
+            'sway_amplitude': random.uniform(6, 12),
             'sway_frequency': random.uniform(1.5, 2.8),
             'sway_phase': random.uniform(0, math.tau),
             'angle': random.uniform(-0.5, 0.5),
             'rotation_speed': random.uniform(-0.8, 0.8),
             'flip': random.choice(('', 'h')),
-            'width': size,
-            'height': size * 270 / 590,
+            'size': size,
         }
 
     def update_leaves(self):
@@ -137,8 +157,7 @@ class stage_01:
 
         self.leaves = [
             leaf for leaf in self.leaves
-            if leaf['y'] > -leaf['height']
-            and -leaf['width'] < leaf['x'] < 1100 + leaf['width']
+            if leaf['y'] > -leaf['size'] and leaf['x'] > -leaf['size']
         ]
         while len(self.leaves) < self.LEAF_COUNT:
             self.leaves.append(self._create_leaf())
