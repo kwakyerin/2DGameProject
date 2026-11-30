@@ -1,4 +1,6 @@
-from pico2d import load_image
+from math import cos, tau
+
+from pico2d import get_time, load_image
 
 
 class UI:
@@ -29,6 +31,7 @@ class UI:
     NEXT_WIDTH = 180
     NEXT_HEIGHT = 120
     NEXT_BOTTOM_MARGIN = 20
+    NEXT_BLINK_PERIOD = 1.2
     SCREEN_WIDTH = 1100
     SCREEN_HEIGHT = 670
 
@@ -41,6 +44,7 @@ class UI:
         self.full_heart_image = load_image('UI/Heart_01.png')
         self.empty_heart_image = load_image('UI/Heart_02.png')
         self.next_image = load_image('UI/Next.png')
+        self.next_visible_since = None
         self.lost_hearts = 0
         self.was_hurt = False
 
@@ -157,7 +161,18 @@ class UI:
             )
             image.draw(x, y, self.HEART_SIZE, self.HEART_SIZE)
 
-    def draw_next(self):
+    def draw_next(self, visible):
+        if not visible:
+            self.next_visible_since = None
+            return
+
+        now = get_time()
+        if self.next_visible_since is None:
+            self.next_visible_since = now
+
+        elapsed = now - self.next_visible_since
+        opacity = (1 + cos(tau * elapsed / self.NEXT_BLINK_PERIOD)) / 2
         x = self.SCREEN_WIDTH - self.RIGHT_MARGIN - self.NEXT_WIDTH // 2
         y = self.NEXT_BOTTOM_MARGIN + self.NEXT_HEIGHT // 2
+        self.next_image.opacify(opacity)
         self.next_image.draw(x, y, self.NEXT_WIDTH, self.NEXT_HEIGHT)

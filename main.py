@@ -288,8 +288,9 @@ def render_world():
         'blue': get_skill_cooldown_progress(bubble_effect),
         'yellow': get_skill_cooldown_progress(fire_effect),
     }, unlocked_colors)
-    if stage_index == 0 and all(monster.state == 'dead' for monster in monsters):
-        ui.draw_next()
+    ui.draw_next(
+        stage_index == 0 and all(monster.state == 'dead' for monster in monsters)
+    )
     update_canvas()
 
 
