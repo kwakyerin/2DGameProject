@@ -1,4 +1,4 @@
-from random import randint, uniform
+from random import randint, sample, uniform
 
 from pico2d import load_image, get_time
 from collision import check_platform_collision
@@ -17,7 +17,7 @@ class eventmap:
     TWINKLE_FRAME_DELAY = 0.08
     TWINKLE_DRAW_WIDTH = 72
     TWINKLE_DRAW_HEIGHT = 80
-    TWINKLE_SCALE_RANGE = (0.3, 1.2)
+    TWINKLE_SCALE_RANGE = (0.2, 1.0)
     TWINKLE_SPAWN_INTERVAL = 2.0
 
     def __init__(self):
@@ -136,7 +136,7 @@ class eventmap:
 
         self.star_origin = None
         self.star_start_time = get_time()
-        self.twinkle_position = None
+        self.twinkles = []
         self.twinkle_start_time = self.star_start_time
 
     def change_color(self, color):
@@ -176,7 +176,7 @@ class eventmap:
         self.background.draw(400,300)
 
         now = get_time()
-        self._draw_twinkle(now)
+        self._draw_twinkles(now)
         self._draw_shooting_star(now)
 
         for platform in self.platforms:
@@ -221,34 +221,37 @@ class eventmap:
             star_x, star_y, *self.star_draw_size,
         )
 
-    def _draw_twinkle(self, now):
-        if now < self.twinkle_start_time:
-            return
-
-        if self.twinkle_position is None:
+    def _spawn_twinkles(self):
+        for cell in sample(range(6), randint(1, 6)):
+            row, column = divmod(cell, 3)
             scale = uniform(*self.TWINKLE_SCALE_RANGE)
             width = round(self.TWINKLE_DRAW_WIDTH * scale)
             height = round(self.TWINKLE_DRAW_HEIGHT * scale)
-            self.twinkle_draw_size = (width, height)
             margin_x = max(40, (width + 1) // 2)
             margin_y = max(40, (height + 1) // 2)
-            self.twinkle_position = (
-                randint(margin_x, 1100 - margin_x),
-                randint(margin_y, 650 - margin_y),
-            )
+            x = randint(1100 * column // 3 + margin_x, 1100 * (column + 1) // 3 - margin_x)
+            y = randint(325 * row + margin_y, 325 * (row + 1) - margin_y)
+            self.twinkles.append((x, y, width, height))
+
+    def _draw_twinkles(self, now):
+        if now < self.twinkle_start_time:
+            return
+
+        if not self.twinkles:
+            self._spawn_twinkles()
             self.twinkle_start_time = now
 
         frame = int((now - self.twinkle_start_time) / self.TWINKLE_FRAME_DELAY)
         if frame >= self.TWINKLE_FRAME_COUNT:
-            self.twinkle_position = None
+            self.twinkles.clear()
             self.twinkle_start_time += self.TWINKLE_SPAWN_INTERVAL
             return
 
-        x, y = self.twinkle_position
-        self.twinkle.clip_draw(
-            frame * self.TWINKLE_FRAME_WIDTH, 224, self.TWINKLE_FRAME_WIDTH, 300,
-            x, y, *self.twinkle_draw_size,
-        )
+        for x, y, width, height in self.twinkles:
+            self.twinkle.clip_draw(
+                frame * self.TWINKLE_FRAME_WIDTH, 224, self.TWINKLE_FRAME_WIDTH, 300,
+                x, y, width, height,
+            )
 
     def update(self):
         now = get_time()
