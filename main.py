@@ -28,6 +28,7 @@ GAME_CLEAR_BUTTON_WIDTH = 300
 GAME_CLEAR_BUTTON_HEIGHT = 100
 GAME_CLEAR_BUTTON_GAP = 40
 GAME_CLEAR_BUTTON_Y = 180
+GAME_OVER_BUTTON_HOVER_SCALE = 1.08
 RESPAWN_EDGE_PADDING = 10
 AUTO_RESPAWN_AFTER_DEATH = False
 STAGES = (stage_01, stage_01_1, stage_02, stage_02_1, stage_03, eventmap, bossmap)
@@ -42,36 +43,36 @@ TRANSFORM_KEY_COLORS = {
     SDLK_2: 'blue',
     SDLK_3: 'yellow',
 }
-START_STAGE = bossmap
+START_STAGE = stage_01
 
 #월드 구성하는 객체들 초기화
 def reset_world():
     global running, character, transformeffect, treat_effect
     global fire_effect, fire_attack_effect, bubble_effect
     global ui, game_clear_image, game_cleared, game_clear_shown_at, game_clear_buttons
+    global game_over, game_over_image, game_over_buttons, game_over_mouse_position
     global stage1,stage_index,monsters,centipedes,items,attack_hit
     global cloud_monsters, stage_02_1_monsters
     global unlocked_colors
 
     running=True
     game_cleared=False
+    game_over=False
+    game_over_mouse_position = None
     game_clear_shown_at = None
     stage_index=STAGES.index(START_STAGE)
     stage1=STAGES[stage_index]()
     character=Pink()
     monsters = [
         monster_01(250, 55),
-        monster_01(550, 55),
         monster_01(850, 55),
         monster_01(200, 402, draw_y_offset=5),
-        monster_01(480, 282, draw_y_offset=5),
         monster_01(730, 507, draw_y_offset=5),
-        monster_01(700, 152, draw_y_offset=5),
     ]
-    centipedes = [monster_02(x, 55) for x in (200, 350, 550, 800, 980)]
+    centipedes = [monster_02(x, 55) for x in (250, 550, 850)]
     cloud_monsters = [
         Cloud(x, y, SCREEN_WIDTH, SCREEN_HEIGHT)
-        for x, y in ((200, 405), (400, 405), (580, 295), (820, 405), (1000, 405))
+        for x, y in ((200, 405), (900, 405))
     ]
     stage_02_1_monsters = [monster_05(690, 260), monster_05(560, 540)]
     items = {
@@ -93,6 +94,11 @@ def reset_world():
         ('first', load_image('UI/First.png'), center_x - button_offset),
         ('end', load_image('UI/End.png'), center_x + button_offset),
     )
+    game_over_image = load_image('UI/GameOver.png')
+    game_over_buttons = (
+        ('restart', load_image('UI/Restart.png'), center_x - button_offset),
+        ('first', load_image('UI/First.png'), center_x + button_offset),
+    )
     pass
 
 
@@ -101,6 +107,19 @@ def game_clear_buttons_visible():
         game_clear_shown_at is not None
         and get_time() - game_clear_shown_at >= GAME_CLEAR_BUTTON_DELAY
     )
+
+
+def game_over_button_at(position):
+    if position is None:
+        return None
+
+    mouse_x, mouse_y = position
+    if abs(mouse_y - GAME_CLEAR_BUTTON_Y) >= GAME_CLEAR_BUTTON_HEIGHT / 2:
+        return None
+    for action, _, x in game_over_buttons:
+        if abs(mouse_x - x) < GAME_CLEAR_BUTTON_WIDTH / 2:
+            return action
+    return None
 
 
 def is_raining():
@@ -133,10 +152,13 @@ def get_skill_cooldown_progress(effect):
     return min(effect.elapsed_time / effect.DURATION, 1)
 
 def start_death_if_out_of_lives():
+    global game_over
+
     if ui.lost_hearts >= UI.HEART_COUNT:
         character.die()
         stop_active_skills()
         transformeffect.is_active = False
+        game_over = True
 
 def get_visible_stage_items():
     if stage_index in (1, 3) and not are_stage_monsters_defeated():
@@ -399,6 +421,24 @@ def render_world():
                     x, GAME_CLEAR_BUTTON_Y,
                     GAME_CLEAR_BUTTON_WIDTH, GAME_CLEAR_BUTTON_HEIGHT,
                 )
+    elif game_over:
+        game_over_image.draw(
+            SCREEN_WIDTH / 2,
+            SCREEN_HEIGHT / 2,
+            900,
+            300,
+        )
+        hovered_button = game_over_button_at(game_over_mouse_position)
+        for action, image, x in game_over_buttons:
+            scale = (
+                GAME_OVER_BUTTON_HOVER_SCALE
+                if action == hovered_button else 1
+            )
+            image.draw(
+                x, GAME_CLEAR_BUTTON_Y,
+                round(GAME_CLEAR_BUTTON_WIDTH * scale),
+                round(GAME_CLEAR_BUTTON_HEIGHT * scale),
+            )
     update_canvas()
     if game_cleared and game_clear_shown_at is None:
         game_clear_shown_at = get_time()
@@ -467,7 +507,7 @@ def transform_character(character_class):
 
 #컨트롤 관리
 def handle_events():
-    global running, character, attack_hit
+    global running, character, attack_hit, game_over_mouse_position
 
     event_list = get_events()
 
@@ -491,6 +531,20 @@ def handle_events():
                             if action == 'end':
                                 running = False
                             return action
+            continue
+
+        if game_over:
+            if event.type in (SDL_MOUSEMOTION, SDL_MOUSEBUTTONDOWN):
+                game_over_mouse_position = (
+                    event.x, SCREEN_HEIGHT - 1 - event.y,
+                )
+            if (
+                event.type == SDL_MOUSEBUTTONDOWN
+                and event.button == SDL_BUTTON_LEFT
+            ):
+                action = game_over_button_at(game_over_mouse_position)
+                if action is not None:
+                    return action
             continue
 
         if event.type==SDL_KEYDOWN:
@@ -557,14 +611,15 @@ def main(show_start=True):
 
             reset_world()
             while running:
-                if handle_events() == 'first' or not running:
+                action = handle_events()
+                if action in ('first', 'restart') or not running:
                     break
                 update_world()
                 render_world()
                 delay(0.01)
             if not running:
                 return
-            show_start = True
+            show_start = action != 'restart'
     finally:
         close_canvas()
 
