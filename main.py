@@ -19,6 +19,7 @@ from UI import UI
 from item import Item
 from collision import CHARACTER_HALF_HEIGHT, CHARACTER_HALF_WIDTH
 from game_screens import GameScreens
+from audio_manager import GameAudio
 
 SCREEN_WIDTH = 1100
 SCREEN_HEIGHT = 650
@@ -87,6 +88,13 @@ def reset_world():
     fire_attack_effect=FireAttackEffect()
     bubble_effect=BubbleEffect()
     ui=UI()
+    audio.sync_game_state(
+        stage_index,
+        game_over=False,
+        game_cleared=False,
+        raining=False,
+        thunder_active=False,
+    )
     game_clear_image=load_image('UI/GameClear.png')
     center_x = SCREEN_WIDTH // 2
     button_offset = (GAME_CLEAR_BUTTON_WIDTH + GAME_CLEAR_BUTTON_GAP) // 2
@@ -134,6 +142,18 @@ def stop_active_skills():
     fire_effect.is_active = False
     bubble_effect.is_active = False
     fire_attack_effect.projectiles.clear()
+
+
+def play_enemy_death_sound(monster):
+    if monster.state != 'death':
+        return
+    if isinstance(monster, monster_01):
+        audio.play_effect('slime_dead')
+    elif isinstance(monster, monster_02):
+        audio.play_effect('stage_01_01_dead')
+    elif isinstance(monster, monster_05):
+        audio.play_effect('bat_dead')
+
 
 def is_skill_active():
     return (
@@ -263,13 +283,23 @@ def update_world():
     previous_y = character.y
     character.update()
     active_monsters = get_stage_monsters()
+    was_boss_dashing = (
+        isinstance(stage1, bossmap) and stage1.boss.state == 'dash'
+    )
     for monster in active_monsters:
         monster.update(character, stage1)
+    if (
+        isinstance(stage1, bossmap)
+        and not was_boss_dashing
+        and stage1.boss.state == 'dash'
+    ):
+        audio.play_effect('boss_run')
     if stage_index == 4 and stage1.monster.apply_black_hole(character, bubble_effect.is_active):
         damage_character()
     if character.is_attack and not attack_hit:
         for monster in active_monsters:
             if monster.hit_by(character):
+                play_enemy_death_sound(monster)
                 attack_hit = True
                 break
 
@@ -365,6 +395,7 @@ def update_world():
                     projectile_width,
                     projectile_height,
                 ):
+                    play_enemy_death_sound(monster)
                     fire_attack_effect.projectiles.remove(projectile)
                     break
     bubble_effect.update(character.x, character.y)
@@ -372,8 +403,19 @@ def update_world():
         isinstance(stage1, bossmap)
         and stage1.boss.state == 'dead'
     ):
+        if not game_cleared:
+            audio.play_effect('boss_dead')
         game_cleared = True
         stop_active_skills()
+    audio.sync_game_state(
+        stage_index,
+        game_over=game_over,
+        game_cleared=game_cleared,
+        raining=is_raining(),
+        thunder_active=(
+            stage_index in (2, 3) and stage1.white_flash_active
+        ),
+    )
     pass
 
 #화면에 그리기
@@ -481,6 +523,7 @@ def get_stage_monsters():
 def transform_character(character_class):
     global character
 
+    audio.play_effect('change')
     previous_character = character
     character = character_class()
     for attribute in (
@@ -528,6 +571,7 @@ def handle_events():
                 if abs(mouse_y - GAME_CLEAR_BUTTON_Y) < GAME_CLEAR_BUTTON_HEIGHT / 2:
                     for action, _, x in game_clear_buttons:
                         if abs(event.x - x) < GAME_CLEAR_BUTTON_WIDTH / 2:
+                            audio.play_effect('click')
                             if action == 'end':
                                 running = False
                             return action
@@ -544,6 +588,7 @@ def handle_events():
             ):
                 action = game_over_button_at(game_over_mouse_position)
                 if action is not None:
+                    audio.play_effect('click')
                     return action
             continue
 
@@ -601,11 +646,18 @@ def handle_events():
 
 
 def main(show_start=True):
+    global audio
+
     open_canvas(SCREEN_WIDTH, SCREEN_HEIGHT)
     try:
+        audio = GameAudio()
         while True:
             if show_start:
-                screens = GameScreens(SCREEN_WIDTH, SCREEN_HEIGHT)
+                audio.set_music(None)
+                screens = GameScreens(
+                    SCREEN_WIDTH, SCREEN_HEIGHT,
+                    lambda: audio.play_effect('click'),
+                )
                 if not screens.show_start_menu():
                     return
 

@@ -34,9 +34,10 @@ class GameScreens:
     BUTTON_GAP = 10
     BUTTON_HOVER_SCALE = 1.08
 
-    def __init__(self, width, height):
+    def __init__(self, width, height, on_click):
         self.width = width
         self.height = height
+        self.on_click = on_click
         self.backgrounds = {
             'start': load_image('background/Start.png'),
         }
@@ -116,6 +117,7 @@ class GameScreens:
                 ):
                     action = self._start_button_at(self.mouse_position)
                     if action is not None:
+                        self.on_click()
                         return action == 'start'
             self.draw('start')
             delay(0.01)
